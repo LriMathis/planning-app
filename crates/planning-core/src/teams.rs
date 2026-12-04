@@ -364,7 +364,7 @@ pub fn auto_pick() -> Result<AutoPick, String> {
 }
 
 /// The latest posts of the followed channel, newest first (deleted and system messages left out).
-pub fn posts() -> Result<Vec<Post>, String> {
+pub fn posts(epitech_token: Option<&str>) -> Result<Vec<Post>, String> {
     let c = load();
     let (Some(team), Some(channel)) = (c.team, c.channel) else {
         return Ok(Vec::new());
@@ -373,7 +373,9 @@ pub fn posts() -> Result<Vec<Post>, String> {
         .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e });
     let v = match graph {
         Ok(v) => v,
-        Err(e) if c.relay_url.is_some() => return relay_posts(c.relay_url.as_deref().unwrap()).map_err(|re| format!("{e} ({re})")),
+        Err(e) if c.relay_url.is_some() => {
+            return relay_posts(c.relay_url.as_deref().unwrap(), epitech_token).map_err(|re| format!("{e} ({re})"))
+        }
         Err(e) => return Err(e),
     };
     let mut out: Vec<Post> = v
@@ -390,7 +392,7 @@ pub fn posts() -> Result<Vec<Post>, String> {
 /// Fetches the General channel's posts from the student's own relay (e.g. a Power Automate flow
 /// through a Cloudflare Worker) instead of Graph. The relay already returns our `Post` shape
 /// minus `subject` and `replies`, newest first is not guaranteed so we sort again.
-fn relay_posts(url: &str) -> Result<Vec<Post>, String> {
+fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, String> {
     #[derive(Deserialize)]
     struct RelayPost {
         id: String,
@@ -399,7 +401,10 @@ fn relay_posts(url: &str) -> Result<Vec<Post>, String> {
         created: String,
         url: Option<String>,
     }
-    let r = http()?.get(url).send().map_err(|e| format!("relais : {e}"))?;
+    let Some(token) = epitech_token else {
+        return Err("non connecté à my.epitech.eu".into());
+    };
+    let r = http()?.get(url).bearer_auth(token).send().map_err(|e| format!("relais : {e}"))?;
     let status = r.status();
     if !status.is_success() {
         return Err(format!("relais {}", status.as_u16()));

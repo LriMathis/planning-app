@@ -1,6 +1,7 @@
 //! Thin commands over `planning_core::teams` (Microsoft Graph). Network calls run on a blocking thread.
 
 use planning_core::teams::{self, AutoPick, DeviceCode, LoginPoll, Named, Post, Status};
+use tauri::AppHandle;
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
@@ -62,8 +63,11 @@ pub async fn teams_primary_channel(team_id: String) -> Result<Named, String> {
 }
 
 #[tauri::command]
-pub async fn teams_posts() -> Result<Vec<Post>, String> {
-    blocking(teams::posts).await
+pub async fn teams_posts(app: AppHandle) -> Result<Vec<Post>, String> {
+    // Only read when a relay is used: it is the proof my.epitech.eu's own `/auth/verify` checks
+    // before the relay hands out anything, so an attacker with just the relay URL gets a 401.
+    let token = crate::run(app, |c| Ok(c.access_token())).await?;
+    blocking(move || teams::posts(token.as_deref())).await
 }
 
 /// Opens a Microsoft page in the default browser: the sign-in page, or a post in Teams.
