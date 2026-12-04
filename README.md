@@ -55,9 +55,12 @@ Lancement à la connexion : Paramètres › Démarrage.
 sudo pacman -S --needed webkit2gtk-4.1 libappindicator-gtk3 librsvg rust nodejs npm
 git clone https://github.com/LriMathis/planning-app.git   # dépôt privé : il faut y avoir accès
 cd planning-app                                            # toutes les commandes suivantes, depuis ce dossier
-npm ci && npx tauri build --no-bundle
-install -Dm755 target/release/planning-app ~/.local/bin/planning-app
+npm ci
+./install-linux.sh
 ```
+
+Le script construit le binaire, l'installe dans `~/.local/bin` et crée le raccourci « Epiplan »
+dans le menu des applications (icône comprise).
 
 Hyprland ne lit pas les lancements automatiques des autres bureaux ni ne laisse une app placer ses fenêtres.
 Dans la config (ici en Lua ; en `hyprland.conf` : `exec-once` et `windowrule`) :
