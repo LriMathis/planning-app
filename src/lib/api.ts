@@ -36,6 +36,7 @@ export interface TeamsStatus {
   team: Named | null;
   channel: Named | null;
   relayConfigured: boolean;
+  useTodo: boolean;
 }
 export interface DeviceCode {
   userCode: string;
@@ -96,6 +97,7 @@ export const api = {
   teamsChannels: (teamId: string) => invoke<Named[]>("teams_channels", { teamId }),
   teamsSelect: (team: Named | null, channel: Named | null) => invoke<void>("teams_select", { team, channel }),
   teamsSetRelay: (relayUrl: string | null) => invoke<void>("teams_set_relay", { relayUrl }),
+  teamsSetTodo: (enabled: boolean) => invoke<void>("teams_set_todo", { enabled }),
   teamsPosts: () => invoke<TeamsPost[]>("teams_posts"),
   teamsAuto: () => invoke<AutoPick>("teams_auto"),
   teamsPrimaryChannel: (teamId: string) => invoke<Named>("teams_primary_channel", { teamId }),

@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::client::{config_dir, write_private};
 
@@ -19,9 +19,16 @@ const GRAPH: &str = "https://graph.microsoft.com/v1.0";
 /// Only scopes a student can accept alone, so sign-in works before the admin's consent.
 /// `ChannelMessage.Read.All` (admin consent) is not asked: once an admin grants it to the app,
 /// Microsoft adds it to the tokens by itself, at the next renewal.
-const SCOPES: &str = "offline_access User.Read Team.ReadBasic.All Channel.ReadBasic.All";
+/// `Tasks.ReadWrite` only touches the user's own Microsoft To Do (never admin-gated): the relay
+/// used while `ChannelMessage.Read.All` (admin-gated) has no consent. See `todo_posts`.
+const SCOPES: &str = "offline_access User.Read Team.ReadBasic.All Channel.ReadBasic.All Tasks.ReadWrite";
 /// Graph's answer while the admin has not granted `ChannelMessage.Read.All`.
 pub const NEEDS_ADMIN: &str = "Les messages attendent l'accord d'un admin Epitech (permission ChannelMessage.Read.All). Tout le reste est prêt.";
+/// The To Do list Epiplan writes to and reads from, created on first use. A list, not a shared
+/// store: it only ever holds what Power Automate put there for this one Microsoft account.
+const TODO_LIST: &str = "Teams (relais Epiplan)";
+/// How many of the newest tasks are kept; older ones are deleted once there are more.
+const TODO_MAX: usize = 60;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +58,9 @@ pub struct TeamsConfig {
     /// messages, for when `ChannelMessage.Read.All` has no admin consent yet. The relay is run
     /// by the student, not Microsoft or Epitech: never set without the user pasting it in Settings.
     pub relay_url: Option<String>,
+    /// Use the user's own Microsoft To Do list instead (see `todo_posts`): no server at all, just
+    /// this Microsoft account talking to Graph with its own token.
+    pub use_todo: bool,
     tokens: Option<Tokens>,
 }
 
@@ -65,6 +75,7 @@ pub struct Status {
     pub team: Option<Named>,
     pub channel: Option<Named>,
     pub relay_configured: bool,
+    pub use_todo: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -133,6 +144,7 @@ pub fn status() -> Status {
         team: c.team,
         channel: c.channel,
         relay_configured: c.relay_url.is_some(),
+        use_todo: c.use_todo,
     }
 }
 
@@ -141,6 +153,12 @@ pub fn status() -> Status {
 pub fn set_relay(relay_url: Option<String>) -> Result<(), String> {
     let mut c = load();
     c.relay_url = relay_url.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    save(&c)
+}
+
+pub fn set_todo(enabled: bool) -> Result<(), String> {
+    let mut c = load();
+    c.use_todo = enabled;
     save(&c)
 }
 
@@ -282,14 +300,18 @@ fn ensure_token(c: &mut TeamsConfig) -> Result<(), String> {
     save(c)
 }
 
-fn graph_get(c: &TeamsConfig, path: &str) -> Result<Value, String> {
+/// `body: None` is a GET, `Some(v)` a POST; `Method::DELETE` needs neither reading nor a body.
+fn graph_call(c: &TeamsConfig, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
     let token = c.tokens.as_ref().map(|t| t.access.as_str()).unwrap_or_default();
-    let r = http()?
-        .get(format!("{GRAPH}{path}"))
-        .bearer_auth(token)
-        .send()
-        .map_err(|e| e.to_string())?;
+    let mut req = http()?.request(method, format!("{GRAPH}{path}")).bearer_auth(token);
+    if let Some(b) = body {
+        req = req.json(b);
+    }
+    let r = req.send().map_err(|e| e.to_string())?;
     let status = r.status();
+    if status.as_u16() == 204 {
+        return Ok(Value::Null); // DELETE and some POSTs answer with an empty body.
+    }
     let v: Value = r.json().unwrap_or(Value::Null);
     if !status.is_success() {
         let msg = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("erreur");
@@ -298,10 +320,26 @@ fn graph_get(c: &TeamsConfig, path: &str) -> Result<Value, String> {
     Ok(v)
 }
 
+fn graph_get(c: &TeamsConfig, path: &str) -> Result<Value, String> {
+    graph_call(c, reqwest::Method::GET, path, None)
+}
+
 fn get(path: &str) -> Result<Value, String> {
     let mut c = load();
     ensure_token(&mut c)?;
     graph_get(&c, path)
+}
+
+fn post(path: &str, body: &Value) -> Result<Value, String> {
+    let mut c = load();
+    ensure_token(&mut c)?;
+    graph_call(&c, reqwest::Method::POST, path, Some(body))
+}
+
+fn delete(path: &str) -> Result<(), String> {
+    let mut c = load();
+    ensure_token(&mut c)?;
+    graph_call(&c, reqwest::Method::DELETE, path, None).map(|_| ())
 }
 
 fn named_list(v: &Value) -> Vec<Named> {
@@ -373,6 +411,7 @@ pub fn posts(epitech_token: Option<&str>) -> Result<Vec<Post>, String> {
         .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e });
     let v = match graph {
         Ok(v) => v,
+        Err(e) if c.use_todo => return todo_posts().map_err(|re| format!("{e} ({re})")),
         Err(e) if c.relay_url.is_some() => {
             return relay_posts(c.relay_url.as_deref().unwrap(), epitech_token).map_err(|re| format!("{e} ({re})"))
         }
@@ -415,6 +454,66 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
         .map(|m| Post { id: m.id, author: m.author, subject: None, text: m.text, created: m.created, url: m.url, replies: None })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
+    Ok(out)
+}
+
+/// The id of our To Do list, creating it on first use. One list, never shared: whatever Power
+/// Automate puts there belongs only to this Microsoft account.
+fn ensure_todo_list() -> Result<String, String> {
+    let lists = get("/me/todo/lists?$select=id,displayName")?;
+    let found = lists
+        .get("value")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|l| l.get("displayName").and_then(Value::as_str) == Some(TODO_LIST))
+        .and_then(|l| l.get("id").and_then(Value::as_str).map(String::from));
+    if let Some(id) = found {
+        return Ok(id);
+    }
+    let created = post("/me/todo/lists", &json!({ "displayName": TODO_LIST }))?;
+    created.get("id").and_then(Value::as_str).map(String::from).ok_or_else(|| "liste To Do introuvable".into())
+}
+
+/// Reads the followed channel's posts from the user's own "Teams (relais Epiplan)" To Do list:
+/// one task per message, written there by the user's own Power Automate flow, each task's body
+/// holding the same JSON a relay would answer with. No server anywhere in this path.
+///
+/// Also prunes the list down to `TODO_MAX` tasks (oldest first), so it never grows without end;
+/// a task marked done by hand in To Do is treated as dismissed and left out of what is shown.
+fn todo_posts() -> Result<Vec<Post>, String> {
+    #[derive(Deserialize)]
+    struct RelayPost {
+        id: String,
+        author: String,
+        text: String,
+        created: String,
+        url: Option<String>,
+    }
+    let list_id = ensure_todo_list()?;
+    let v = get(&format!("/me/todo/lists/{list_id}/tasks?$top=200&$select=id,body,createdDateTime,status"))?;
+    let tasks: Vec<&Value> = v.get("value").and_then(Value::as_array).into_iter().flatten().collect();
+
+    // Oldest first, by Graph's own timestamp (reliable even for a task whose JSON body is junk).
+    let mut by_age = tasks.clone();
+    by_age.sort_by_key(|t| t.get("createdDateTime").and_then(Value::as_str).unwrap_or_default().to_string());
+    if by_age.len() > TODO_MAX {
+        for t in &by_age[..by_age.len() - TODO_MAX] {
+            if let Some(id) = t.get("id").and_then(Value::as_str) {
+                let _ = delete(&format!("/me/todo/lists/{list_id}/tasks/{id}")); // best-effort pruning
+            }
+        }
+    }
+
+    let mut out: Vec<Post> = tasks
+        .into_iter()
+        .filter(|t| t.get("status").and_then(Value::as_str) != Some("completed"))
+        .filter_map(|t| t.pointer("/body/content").and_then(Value::as_str))
+        .filter_map(|content| serde_json::from_str::<RelayPost>(content).ok())
+        .map(|m| Post { id: m.id, author: m.author, subject: None, text: m.text, created: m.created, url: m.url, replies: None })
+        .collect();
+    out.sort_by(|a, b| b.created.cmp(&a.created));
+    out.truncate(30);
     Ok(out)
 }
 

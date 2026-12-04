@@ -243,6 +243,20 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
               </div>
             )}
           </FieldRow>
+          <FieldRow
+            label="Microsoft To Do (si pas d'accord admin)"
+            hint="Un flow Power Automate écrit chaque message dans une liste To Do dédiée de ton compte ; Epiplan la lit avec ton propre jeton Microsoft. Aucun serveur, rien de partagé."
+          >
+            <Switch
+              label="Lire les messages depuis To Do"
+              checked={status.useTodo}
+              onChange={async (v) => {
+                await api.teamsSetTodo(v);
+                await reload();
+                toast(v ? "Lecture via To Do activée" : "Lecture via To Do désactivée");
+              }}
+            />
+          </FieldRow>
           <FieldRow label="Nouveaux messages" hint="Une notification pour chaque nouveau message du canal, vérifié à chaque actualisation.">
             <Switch label="Nouveaux messages Teams" checked={prefs.notifyTeams} onChange={(v) => setPrefs({ notifyTeams: v })} />
           </FieldRow>
