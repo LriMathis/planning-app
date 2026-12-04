@@ -47,6 +47,10 @@ pub struct TeamsConfig {
     pub account: Option<String>,
     pub team: Option<Named>,
     pub channel: Option<Named>,
+    /// Full URL (with its own auth query string) of a relay that re-publishes the channel's
+    /// messages, for when `ChannelMessage.Read.All` has no admin consent yet. The relay is run
+    /// by the student, not Microsoft or Epitech: never set without the user pasting it in Settings.
+    pub relay_url: Option<String>,
     tokens: Option<Tokens>,
 }
 
@@ -60,6 +64,7 @@ pub struct Status {
     pub account: Option<String>,
     pub team: Option<Named>,
     pub channel: Option<Named>,
+    pub relay_configured: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -127,7 +132,16 @@ pub fn status() -> Status {
         account: c.account,
         team: c.team,
         channel: c.channel,
+        relay_configured: c.relay_url.is_some(),
     }
+}
+
+/// `None` removes the relay. The URL is trusted as-is (it is the user's own, pasted by hand):
+/// Epiplan only ever sends a GET to it, never credentials beyond what is already in the URL.
+pub fn set_relay(relay_url: Option<String>) -> Result<(), String> {
+    let mut c = load();
+    c.relay_url = relay_url.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    save(&c)
 }
 
 /// New ids sign out: tokens belong to one app registration.
@@ -355,14 +369,45 @@ pub fn posts() -> Result<Vec<Post>, String> {
     let (Some(team), Some(channel)) = (c.team, c.channel) else {
         return Ok(Vec::new());
     };
-    let v = get(&format!("/teams/{}/channels/{}/messages?$top=30&$expand=replies($select=id)", team.id, channel.id))
-        .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e })?;
+    let graph = get(&format!("/teams/{}/channels/{}/messages?$top=30&$expand=replies($select=id)", team.id, channel.id))
+        .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e });
+    let v = match graph {
+        Ok(v) => v,
+        Err(e) if c.relay_url.is_some() => return relay_posts(c.relay_url.as_deref().unwrap()).map_err(|re| format!("{e} ({re})")),
+        Err(e) => return Err(e),
+    };
     let mut out: Vec<Post> = v
         .get("value")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(parse_post)
+        .collect();
+    out.sort_by(|a, b| b.created.cmp(&a.created));
+    Ok(out)
+}
+
+/// Fetches the General channel's posts from the student's own relay (e.g. a Power Automate flow
+/// through a Cloudflare Worker) instead of Graph. The relay already returns our `Post` shape
+/// minus `subject` and `replies`, newest first is not guaranteed so we sort again.
+fn relay_posts(url: &str) -> Result<Vec<Post>, String> {
+    #[derive(Deserialize)]
+    struct RelayPost {
+        id: String,
+        author: String,
+        text: String,
+        created: String,
+        url: Option<String>,
+    }
+    let r = http()?.get(url).send().map_err(|e| format!("relais : {e}"))?;
+    let status = r.status();
+    if !status.is_success() {
+        return Err(format!("relais {}", status.as_u16()));
+    }
+    let items: Vec<RelayPost> = r.json().map_err(|e| format!("relais : {e}"))?;
+    let mut out: Vec<Post> = items
+        .into_iter()
+        .map(|m| Post { id: m.id, author: m.author, subject: None, text: m.text, created: m.created, url: m.url, replies: None })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     Ok(out)

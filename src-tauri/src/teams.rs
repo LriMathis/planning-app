@@ -42,6 +42,11 @@ pub async fn teams_channels(team_id: String) -> Result<Vec<Named>, String> {
 }
 
 #[tauri::command]
+pub fn teams_set_relay(relay_url: Option<String>) -> Result<(), String> {
+    teams::set_relay(relay_url)
+}
+
+#[tauri::command]
 pub fn teams_select(team: Option<Named>, channel: Option<Named>) -> Result<(), String> {
     teams::select(team, channel)
 }

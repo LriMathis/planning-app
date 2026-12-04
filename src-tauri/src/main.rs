@@ -440,6 +440,7 @@ fn main() {
             teams::teams_teams,
             teams::teams_channels,
             teams::teams_select,
+            teams::teams_set_relay,
             teams::teams_posts,
             teams::teams_auto,
             teams::teams_primary_channel,
