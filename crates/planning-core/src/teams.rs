@@ -460,7 +460,7 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
     let items: Vec<RelayPost> = r.json().map_err(|e| format!("relais : {e}"))?;
     let mut out: Vec<Post> = items
         .into_iter()
-        .map(|m| Post { id: m.id, author: m.author, subject: None, text: m.text, created: m.created, url: m.url, replies: None })
+        .map(|m| Post { id: m.id, author: m.author, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     Ok(out)
@@ -519,7 +519,7 @@ fn todo_posts() -> Result<Vec<Post>, String> {
         .filter(|t| t.get("status").and_then(Value::as_str) != Some("completed"))
         .filter_map(|t| t.pointer("/body/content").and_then(Value::as_str))
         .filter_map(|content| serde_json::from_str::<RelayPost>(content).ok())
-        .map(|m| Post { id: m.id, author: m.author, subject: None, text: m.text, created: m.created, url: m.url, replies: None })
+        .map(|m| Post { id: m.id, author: m.author, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     out.truncate(30);
