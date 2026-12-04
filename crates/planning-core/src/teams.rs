@@ -404,18 +404,27 @@ pub fn auto_pick() -> Result<AutoPick, String> {
 /// The latest posts of the followed channel, newest first (deleted and system messages left out).
 pub fn posts(epitech_token: Option<&str>) -> Result<Vec<Post>, String> {
     let c = load();
-    let (Some(team), Some(channel)) = (c.team, c.channel) else {
-        return Ok(Vec::new());
+    // Team/channel (and so Graph itself) need a Microsoft sign-in; the relay and To Do do not, so
+    // a student without admin consent and without ever signing into Microsoft can still read
+    // through either of them. Graph is only attempted when it can be (team/channel picked), and
+    // wins when it works, in case the admin has since granted consent.
+    let graph = match (&c.team, &c.channel) {
+        (Some(team), Some(channel)) => Some(
+            get(&format!("/teams/{}/channels/{}/messages?$top=30&$expand=replies($select=id)", team.id, channel.id))
+                .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e }),
+        ),
+        _ => None,
     };
-    let graph = get(&format!("/teams/{}/channels/{}/messages?$top=30&$expand=replies($select=id)", team.id, channel.id))
-        .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e });
     let v = match graph {
-        Ok(v) => v,
-        Err(e) if c.use_todo => return todo_posts().map_err(|re| format!("{e} ({re})")),
-        Err(e) if c.relay_url.is_some() => {
+        Some(Ok(v)) => v,
+        Some(Err(e)) if c.use_todo => return todo_posts().map_err(|re| format!("{e} ({re})")),
+        Some(Err(e)) if c.relay_url.is_some() => {
             return relay_posts(c.relay_url.as_deref().unwrap(), epitech_token).map_err(|re| format!("{e} ({re})"))
         }
-        Err(e) => return Err(e),
+        Some(Err(e)) => return Err(e),
+        None if c.use_todo => return todo_posts(),
+        None if c.relay_url.is_some() => return relay_posts(c.relay_url.as_deref().unwrap(), epitech_token),
+        None => return Ok(Vec::new()),
     };
     let mut out: Vec<Post> = v
         .get("value")

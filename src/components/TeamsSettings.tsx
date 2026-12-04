@@ -201,49 +201,6 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
             </FieldRow>
           )}
           <FieldRow
-            label="Relais (si pas d'accord admin)"
-            hint={
-              status.relayConfigured
-                ? "Configuré : les messages passent par ton relais tant que l'admin n'a pas validé ChannelMessage.Read.All."
-                : "URL d'un relais à toi (ex. un Worker Cloudflare recevant un flux Power Automate), avec sa clé de lecture déjà dans l'URL."
-            }
-          >
-            {status.relayConfigured ? (
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  await api.teamsSetRelay(null);
-                  await reload();
-                  toast("Relais retiré");
-                }}
-              >
-                Retirer le relais
-              </Button>
-            ) : (
-              <div className="flex flex-col items-end gap-1.5">
-                <input
-                  aria-label="URL du relais"
-                  placeholder="https://…workers.dev/messages?key=…"
-                  value={relayUrl}
-                  onChange={(e) => setRelayUrl(e.target.value)}
-                  className={input}
-                />
-                <Button
-                  variant="outline"
-                  onClick={async () => {
-                    if (!relayUrl.trim()) return;
-                    await api.teamsSetRelay(relayUrl.trim());
-                    setRelayUrl("");
-                    await reload();
-                    toast("Relais enregistré");
-                  }}
-                >
-                  Enregistrer
-                </Button>
-              </div>
-            )}
-          </FieldRow>
-          <FieldRow
             label="Microsoft To Do (si pas d'accord admin)"
             hint="Un flow Power Automate écrit chaque message dans une liste To Do dédiée de ton compte ; Epiplan la lit avec ton propre jeton Microsoft. Aucun serveur, rien de partagé."
           >
@@ -257,11 +214,54 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
               }}
             />
           </FieldRow>
-          <FieldRow label="Nouveaux messages" hint="Une notification pour chaque nouveau message du canal, vérifié à chaque actualisation.">
-            <Switch label="Nouveaux messages Teams" checked={prefs.notifyTeams} onChange={(v) => setPrefs({ notifyTeams: v })} />
-          </FieldRow>
         </>
       )}
+      <FieldRow
+        label="Relais (si pas d'accord admin)"
+        hint={
+          status.relayConfigured
+            ? "Configuré : Epiplan lit directement via ce relais, avec ton jeton my.epitech.eu pour preuve — pas besoin de te connecter à Microsoft."
+            : "URL d'un relais à toi (ex. un Worker Cloudflare lisant une boîte mail dédiée), avec sa clé de lecture déjà dans l'URL. Ne demande aucune connexion Microsoft."
+        }
+      >
+        {status.relayConfigured ? (
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await api.teamsSetRelay(null);
+              await reload();
+              toast("Relais retiré");
+            }}
+          >
+            Retirer le relais
+          </Button>
+        ) : (
+          <div className="flex flex-col items-end gap-1.5">
+            <input
+              aria-label="URL du relais"
+              placeholder="https://…workers.dev/messages?key=…"
+              value={relayUrl}
+              onChange={(e) => setRelayUrl(e.target.value)}
+              className={input}
+            />
+            <Button
+              variant="outline"
+              onClick={async () => {
+                if (!relayUrl.trim()) return;
+                await api.teamsSetRelay(relayUrl.trim());
+                setRelayUrl("");
+                await reload();
+                toast("Relais enregistré");
+              }}
+            >
+              Enregistrer
+            </Button>
+          </div>
+        )}
+      </FieldRow>
+      <FieldRow label="Nouveaux messages" hint="Une notification pour chaque nouveau message du canal, vérifié à chaque actualisation.">
+        <Switch label="Nouveaux messages Teams" checked={prefs.notifyTeams} onChange={(v) => setPrefs({ notifyTeams: v })} />
+      </FieldRow>
     </Section>
   );
 }

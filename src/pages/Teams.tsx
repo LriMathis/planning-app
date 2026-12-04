@@ -20,7 +20,9 @@ export function postDate(iso: string, now = new Date()) {
 export function Teams({ version, onSettings }: Props) {
   const [status, setStatus] = useState<TeamsStatus | null>(null);
   const [readAt] = useState(() => localStorage.getItem(READ_KEY) ?? "");
-  const ready = Boolean(status?.signedIn && status.channel);
+  // The relay (mail, Cloudflare…) needs no Microsoft sign-in at all: only my.epitech.eu's own
+  // token, which Epiplan already has. To Do and direct Graph reading do need a Microsoft account.
+  const ready = Boolean(status?.relayConfigured || (status?.signedIn && (status.channel || status.useTodo)));
   const { data: posts, error, savedAt } = useCached<TeamsPost[]>(
     ready ? "teams:posts" : "teams:off",
     version,
