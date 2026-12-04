@@ -8,6 +8,7 @@ import {
 } from "../lib/notify";
 import { DEFAULT_PREFS, isLinux, THEMES, usePrefs } from "../lib/prefs";
 import { SHORTCUTS } from "../lib/shortcuts";
+import { TeamsSettings } from "../components/TeamsSettings";
 import {
     Button,
     FieldRow,
@@ -273,6 +274,8 @@ export function Settings({ writes, toast }: Props) {
                     />
                 </FieldRow>
             </Section>
+
+            <TeamsSettings toast={toast} />
 
             <Section title="Général">
                 <FieldRow label="Page d'ouverture">

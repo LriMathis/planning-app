@@ -6,6 +6,7 @@
 
 mod autostart;
 mod reminder;
+mod teams;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -431,6 +432,18 @@ fn main() {
             reminder::open_from_reminder,
             autostart::autostart_state,
             autostart::set_autostart,
+            teams::teams_status,
+            teams::teams_set_app,
+            teams::teams_login_start,
+            teams::teams_login_poll,
+            teams::teams_logout,
+            teams::teams_teams,
+            teams::teams_channels,
+            teams::teams_select,
+            teams::teams_posts,
+            teams::teams_auto,
+            teams::teams_primary_channel,
+            teams::open_microsoft_url,
         ])
         .setup(|app| {
             build_tray(app.handle())?;

@@ -1,0 +1,501 @@
+//! Microsoft Teams: the latest posts of one followed channel, through Microsoft Graph.
+//!
+//! Sign-in is the OAuth device code flow (a code to type at microsoft.com/devicelogin), with the
+//! app's own registration in the school's tenant (client and tenant ids in the settings).
+//! Everything lives in `~/.config/epiplan/teams.json` (0600): ids, tokens, followed channel.
+//! Read only: the scopes asked for cannot post anything.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use reqwest::blocking::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::client::{config_dir, write_private};
+
+const GRAPH: &str = "https://graph.microsoft.com/v1.0";
+/// Only scopes a student can accept alone, so sign-in works before the admin's consent.
+/// `ChannelMessage.Read.All` (admin consent) is not asked: once an admin grants it to the app,
+/// Microsoft adds it to the tokens by itself, at the next renewal.
+const SCOPES: &str = "offline_access User.Read Team.ReadBasic.All Channel.ReadBasic.All";
+/// Graph's answer while the admin has not granted `ChannelMessage.Read.All`.
+pub const NEEDS_ADMIN: &str = "Les messages attendent l'accord d'un admin Epitech (permission ChannelMessage.Read.All). Tout le reste est prêt.";
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Named {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Tokens {
+    access: String,
+    refresh: String,
+    /// Unix seconds.
+    expires_at: u64,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TeamsConfig {
+    pub client_id: String,
+    pub tenant_id: String,
+    pub account: Option<String>,
+    pub team: Option<Named>,
+    pub channel: Option<Named>,
+    tokens: Option<Tokens>,
+}
+
+/// What the settings show (never the tokens).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub client_id: String,
+    pub tenant_id: String,
+    pub signed_in: bool,
+    pub account: Option<String>,
+    pub team: Option<Named>,
+    pub channel: Option<Named>,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Post {
+    pub id: String,
+    pub author: String,
+    pub subject: Option<String>,
+    /// Plain text (Teams sends HTML).
+    pub text: String,
+    pub created: String,
+    pub url: Option<String>,
+    pub replies: Option<u32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceCode {
+    pub user_code: String,
+    pub verification_uri: String,
+    pub device_code: String,
+    pub interval: u64,
+    pub expires_in: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase", tag = "state")]
+pub enum LoginPoll {
+    Pending,
+    Done { account: Option<String> },
+    Failed { error: String },
+}
+
+fn path() -> PathBuf {
+    config_dir().join("teams.json")
+}
+
+pub fn load() -> TeamsConfig {
+    fs::read_to_string(path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn save(c: &TeamsConfig) -> Result<(), String> {
+    fs::create_dir_all(config_dir()).map_err(|e| e.to_string())?;
+    write_private(&path(), &serde_json::to_string_pretty(c).map_err(|e| e.to_string())?)
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn http() -> Result<Client, String> {
+    Client::builder().timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())
+}
+
+fn login_url(c: &TeamsConfig, what: &str) -> String {
+    format!("https://login.microsoftonline.com/{}/oauth2/v2.0/{what}", c.tenant_id.trim())
+}
+
+pub fn status() -> Status {
+    let c = load();
+    Status {
+        signed_in: c.tokens.is_some(),
+        client_id: c.client_id,
+        tenant_id: c.tenant_id,
+        account: c.account,
+        team: c.team,
+        channel: c.channel,
+    }
+}
+
+/// New ids sign out: tokens belong to one app registration.
+pub fn set_app(client_id: &str, tenant_id: &str) -> Result<(), String> {
+    let mut c = load();
+    if c.client_id != client_id.trim() || c.tenant_id != tenant_id.trim() {
+        c.tokens = None;
+        c.account = None;
+    }
+    c.client_id = client_id.trim().into();
+    c.tenant_id = tenant_id.trim().into();
+    save(&c)
+}
+
+pub fn select(team: Option<Named>, channel: Option<Named>) -> Result<(), String> {
+    let mut c = load();
+    c.team = team;
+    c.channel = channel;
+    save(&c)
+}
+
+pub fn logout() -> Result<(), String> {
+    let mut c = load();
+    c.tokens = None;
+    c.account = None;
+    save(&c)
+}
+
+/// Microsoft's answer to a failed OAuth call, as one readable line.
+fn oauth_error(v: &Value) -> String {
+    v.get("error_description")
+        .or_else(|| v.get("error"))
+        .and_then(Value::as_str)
+        .map(|s| s.lines().next().unwrap_or(s).to_string())
+        .unwrap_or_else(|| "réponse inattendue de Microsoft".into())
+}
+
+pub fn start_login() -> Result<DeviceCode, String> {
+    let c = load();
+    if c.client_id.is_empty() || c.tenant_id.is_empty() {
+        return Err("Renseigne d'abord l'ID d'application et l'ID d'annuaire.".into());
+    }
+    let v: Value = http()?
+        .post(login_url(&c, "devicecode"))
+        .form(&[("client_id", c.client_id.as_str()), ("scope", SCOPES)])
+        .send()
+        .map_err(|e| e.to_string())?
+        .json()
+        .map_err(|e| e.to_string())?;
+    let s = |k: &str| v.get(k).and_then(Value::as_str).map(String::from);
+    let n = |k: &str, d: u64| v.get(k).and_then(Value::as_u64).unwrap_or(d);
+    match (s("user_code"), s("device_code"), s("verification_uri")) {
+        (Some(user_code), Some(device_code), Some(verification_uri)) => Ok(DeviceCode {
+            user_code,
+            device_code,
+            verification_uri,
+            interval: n("interval", 5),
+            expires_in: n("expires_in", 900),
+        }),
+        _ => Err(oauth_error(&v)),
+    }
+}
+
+fn store_tokens(c: &mut TeamsConfig, v: &Value) -> Result<(), String> {
+    let access = v.get("access_token").and_then(Value::as_str).ok_or_else(|| oauth_error(v))?;
+    let refresh = v
+        .get("refresh_token")
+        .and_then(Value::as_str)
+        .map(String::from)
+        .or_else(|| c.tokens.as_ref().map(|t| t.refresh.clone()))
+        .unwrap_or_default();
+    let expires_in = v.get("expires_in").and_then(Value::as_u64).unwrap_or(3600);
+    c.tokens = Some(Tokens { access: access.into(), refresh, expires_at: now() + expires_in });
+    Ok(())
+}
+
+/// One poll of the device code sign-in (call it every `interval` seconds).
+pub fn poll_login(device_code: &str) -> LoginPoll {
+    let mut c = load();
+    let answer = http().and_then(|h| {
+        h.post(login_url(&c, "token"))
+            .form(&[
+                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                ("client_id", c.client_id.as_str()),
+                ("device_code", device_code),
+            ])
+            .send()
+            .map_err(|e| e.to_string())?
+            .json::<Value>()
+            .map_err(|e| e.to_string())
+    });
+    let v = match answer {
+        Ok(v) => v,
+        Err(e) => return LoginPoll::Failed { error: e },
+    };
+    match v.get("error").and_then(Value::as_str) {
+        Some("authorization_pending") | Some("slow_down") => return LoginPoll::Pending,
+        Some(_) => return LoginPoll::Failed { error: oauth_error(&v) },
+        None => {}
+    }
+    if let Err(error) = store_tokens(&mut c, &v) {
+        return LoginPoll::Failed { error };
+    }
+    c.account = graph_get(&c, "/me?$select=displayName,userPrincipalName")
+        .ok()
+        .and_then(|me| me.get("userPrincipalName").and_then(Value::as_str).map(String::from));
+    match save(&c) {
+        Ok(()) => LoginPoll::Done { account: c.account },
+        Err(error) => LoginPoll::Failed { error },
+    }
+}
+
+/// A valid access token, renewed with the refresh token a minute before it expires.
+fn ensure_token(c: &mut TeamsConfig) -> Result<(), String> {
+    let t = c.tokens.clone().ok_or("Pas connecté à Teams.")?;
+    if t.expires_at > now() + 60 {
+        return Ok(());
+    }
+    let v: Value = http()?
+        .post(login_url(c, "token"))
+        .form(&[
+            ("grant_type", "refresh_token"),
+            ("client_id", c.client_id.as_str()),
+            ("refresh_token", t.refresh.as_str()),
+            ("scope", SCOPES),
+        ])
+        .send()
+        .map_err(|e| e.to_string())?
+        .json()
+        .map_err(|e| e.to_string())?;
+    if v.get("access_token").is_none() {
+        // Refresh token revoked or expired (90 days unused): sign in again.
+        c.tokens = None;
+        save(c)?;
+        return Err(format!("Session Teams expirée, reconnecte-toi ({}).", oauth_error(&v)));
+    }
+    store_tokens(c, &v)?;
+    save(c)
+}
+
+fn graph_get(c: &TeamsConfig, path: &str) -> Result<Value, String> {
+    let token = c.tokens.as_ref().map(|t| t.access.as_str()).unwrap_or_default();
+    let r = http()?
+        .get(format!("{GRAPH}{path}"))
+        .bearer_auth(token)
+        .send()
+        .map_err(|e| e.to_string())?;
+    let status = r.status();
+    let v: Value = r.json().unwrap_or(Value::Null);
+    if !status.is_success() {
+        let msg = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("erreur");
+        return Err(format!("Microsoft Graph {}: {msg}", status.as_u16()));
+    }
+    Ok(v)
+}
+
+fn get(path: &str) -> Result<Value, String> {
+    let mut c = load();
+    ensure_token(&mut c)?;
+    graph_get(&c, path)
+}
+
+fn named_list(v: &Value) -> Vec<Named> {
+    let mut out: Vec<Named> = v
+        .get("value")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|x| {
+            Some(Named {
+                id: x.get("id")?.as_str()?.into(),
+                name: x.get("displayName")?.as_str()?.into(),
+            })
+        })
+        .collect();
+    out.sort_by_key(|n| n.name.to_lowercase());
+    out
+}
+
+pub fn teams() -> Result<Vec<Named>, String> {
+    get("/me/joinedTeams?$select=id,displayName").map(|v| named_list(&v))
+}
+
+pub fn channels(team_id: &str) -> Result<Vec<Named>, String> {
+    get(&format!("/teams/{team_id}/channels?$select=id,displayName")).map(|v| named_list(&v))
+}
+
+/// The "General" channel of a team (Graph calls it the primary channel).
+pub fn primary_channel(team_id: &str) -> Result<Named, String> {
+    let v = get(&format!("/teams/{team_id}/primaryChannel?$select=id,displayName"))?;
+    let s = |k: &str| v.get(k).and_then(Value::as_str).map(String::from);
+    match (s("id"), s("displayName")) {
+        (Some(id), Some(name)) => Ok(Named { id, name }),
+        _ => Err("Canal Général introuvable.".into()),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase", tag = "state")]
+pub enum AutoPick {
+    /// One team: it and its General channel are now followed.
+    Picked { team: Named, channel: Named },
+    /// Several teams: the user picks one (its General channel then comes by itself).
+    Choose { teams: Vec<Named> },
+}
+
+/// Follows the General channel of the user's team, when there is only one.
+pub fn auto_pick() -> Result<AutoPick, String> {
+    let mut all = teams()?;
+    match all.len() {
+        0 => Err("Ton compte n'est membre d'aucune équipe Teams.".into()),
+        1 => {
+            let team = all.remove(0);
+            let channel = primary_channel(&team.id)?;
+            select(Some(team.clone()), Some(channel.clone()))?;
+            Ok(AutoPick::Picked { team, channel })
+        }
+        _ => Ok(AutoPick::Choose { teams: all }),
+    }
+}
+
+/// The latest posts of the followed channel, newest first (deleted and system messages left out).
+pub fn posts() -> Result<Vec<Post>, String> {
+    let c = load();
+    let (Some(team), Some(channel)) = (c.team, c.channel) else {
+        return Ok(Vec::new());
+    };
+    let v = get(&format!("/teams/{}/channels/{}/messages?$top=30&$expand=replies($select=id)", team.id, channel.id))
+        .map_err(|e| if e.starts_with("Microsoft Graph 403") { NEEDS_ADMIN.to_string() } else { e })?;
+    let mut out: Vec<Post> = v
+        .get("value")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(parse_post)
+        .collect();
+    out.sort_by(|a, b| b.created.cmp(&a.created));
+    Ok(out)
+}
+
+fn parse_post(m: &Value) -> Option<Post> {
+    if m.get("messageType").and_then(Value::as_str) != Some("message") || !m.get("deletedDateTime")?.is_null() {
+        return None;
+    }
+    let author = m
+        .pointer("/from/user/displayName")
+        .or_else(|| m.pointer("/from/application/displayName"))
+        .and_then(Value::as_str)
+        .unwrap_or("Teams")
+        .to_string();
+    let body = m.pointer("/body/content").and_then(Value::as_str).unwrap_or_default();
+    let html = m.pointer("/body/contentType").and_then(Value::as_str) == Some("html");
+    Some(Post {
+        id: m.get("id")?.as_str()?.into(),
+        author,
+        subject: m.get("subject").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(String::from),
+        text: if html { html_to_text(body) } else { body.trim().to_string() },
+        created: m.get("createdDateTime")?.as_str()?.into(),
+        url: m.get("webUrl").and_then(Value::as_str).map(String::from),
+        replies: m.get("replies").and_then(Value::as_array).map(|r| r.len() as u32),
+    })
+}
+
+/// Teams HTML to plain text: line breaks kept, tags dropped, common entities decoded.
+pub fn html_to_text(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(i) = rest.find('<') {
+        out.push_str(&rest[..i]);
+        let Some(j) = rest[i..].find('>') else {
+            rest = &rest[i..];
+            break;
+        };
+        let tag = rest[i + 1..i + j].trim_start_matches('/').to_ascii_lowercase();
+        let name = tag.split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("");
+        if matches!(name, "br" | "p" | "div" | "li" | "tr" | "h1" | "h2" | "h3") {
+            out.push('\n');
+        }
+        rest = &rest[i + j + 1..];
+    }
+    out.push_str(rest);
+    let decoded = decode_entities(&out);
+    // At most one blank line in a row, no trailing spaces.
+    let mut lines: Vec<&str> = Vec::new();
+    for line in decoded.lines().map(str::trim_end) {
+        if line.trim().is_empty() && lines.last().is_none_or(|l| l.trim().is_empty()) {
+            continue;
+        }
+        lines.push(line);
+    }
+    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+        lines.pop();
+    }
+    lines.join("\n")
+}
+
+/// `&eacute;`, `&#233;`, `&#xE9;`… Unknown names stay as they are. `&amp;` last, so `&amp;lt;` stays `&lt;`.
+fn decode_entities(s: &str) -> String {
+    const NAMED: &[(&str, &str)] = &[
+        ("nbsp", " "), ("lt", "<"), ("gt", ">"), ("quot", "\""), ("apos", "'"), ("amp", "&"),
+        ("eacute", "é"), ("egrave", "è"), ("ecirc", "ê"), ("euml", "ë"), ("agrave", "à"), ("acirc", "â"),
+        ("ccedil", "ç"), ("icirc", "î"), ("iuml", "ï"), ("ocirc", "ô"), ("ugrave", "ù"), ("ucirc", "û"),
+        ("Eacute", "É"), ("Agrave", "À"), ("Ccedil", "Ç"), ("rsquo", "’"), ("lsquo", "‘"), ("ldquo", "“"),
+        ("rdquo", "”"), ("hellip", "…"), ("ndash", "–"), ("mdash", "—"), ("laquo", "«"), ("raquo", "»"),
+    ];
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        let end = after.find(';').filter(|&e| e > 0 && e <= 10);
+        let decoded = end.and_then(|e| {
+            let name = &after[..e];
+            let num = name.strip_prefix('#').and_then(|n| match n.strip_prefix(['x', 'X']) {
+                Some(hex) => u32::from_str_radix(hex, 16).ok(),
+                None => n.parse().ok(),
+            });
+            match num {
+                Some(code) => char::from_u32(code).map(String::from),
+                None => NAMED.iter().find(|(k, _)| *k == name).map(|(_, v)| v.to_string()),
+            }
+        });
+        match (decoded, end) {
+            (Some(text), Some(e)) => {
+                out.push_str(&text);
+                rest = &after[e + 1..];
+            }
+            _ => {
+                out.push('&');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn html_becomes_readable_text() {
+        let html = "<p>Bonjour &agrave; tous,</p><p></p><p>Le <at id=\"0\">Kick-off</at> est d&eacute;plac&eacute; &amp; c&#39;est <b>demain</b>.<br>Salle&nbsp;B</p>";
+        assert_eq!(
+            html_to_text(html),
+            "Bonjour à tous,\n\nLe Kick-off est déplacé & c'est demain.\nSalle B"
+        );
+    }
+
+    #[test]
+    fn posts_skip_system_and_deleted_messages() {
+        let base = json!({
+            "id": "1", "messageType": "message", "deletedDateTime": null, "subject": "",
+            "createdDateTime": "2026-12-03T10:00:00Z", "webUrl": "https://teams.microsoft.com/l/message/1",
+            "from": { "user": { "displayName": "Pédago" } },
+            "body": { "contentType": "html", "content": "<p>Salut</p>" },
+            "replies": [{ "id": "2" }]
+        });
+        let post = parse_post(&base).unwrap();
+        assert_eq!((post.author.as_str(), post.text.as_str(), post.subject, post.replies), ("Pédago", "Salut", None, Some(1)));
+
+        let mut system = base.clone();
+        system["messageType"] = json!("systemEventMessage");
+        assert!(parse_post(&system).is_none());
+        let mut deleted = base.clone();
+        deleted["deletedDateTime"] = json!("2026-12-03T11:00:00Z");
+        assert!(parse_post(&deleted).is_none());
+    }
+}

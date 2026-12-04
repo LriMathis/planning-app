@@ -15,6 +15,7 @@ Linux, Windows et macOS.
 - **Modules** : ceux qui ferment bientôt en premier.
 - **Règles** : mots-clés, personnes suivies, exclusions, horaires. Enregistrées dans `rules.md`, lu aussi par l'agent `/planning`.
 - **Paramètres** : 13 thèmes sombres (Tokyo Night par défaut, Catppuccin Mocha et Macchiato, Nord, Gruvbox, Dracula, Rosé Pine, GitHub Dark, One Dark, Solarized Dark, Everforest, Kanagawa, Monokai Pro) (ou celui du système), transparence (Linux), notifications, rappels, actualisation.
+- **Teams** : les derniers messages d'un canal d'équipe (page Teams), avec une notification à chaque nouveau message. Connexion Microsoft dans Paramètres › Teams (voir « Teams » plus bas), lecture seule.
 - **Notifications** : planning modifié (ajout, retrait, horaire), nouvelles propositions, rappel avant chaque activité.
 - **Rappels en popup** (Paramètres › Style du rappel, désactivé par défaut) : une île en haut de l'écran, une carte en haut à droite ou une carte au centre, par-dessus les autres fenêtres, au lieu d'une notification. « Tester » montre un exemple, tout comme `planning-app --preview-reminder island|card|center`, même quand l'app tourne déjà.
 - **Arrière-plan** : fermer la fenêtre la cache, l'app reste dans la barre système (Ouvrir Epiplan, Actualiser, Quitter) et les notifications et rappels continuent. `--hidden` démarre sans fenêtre, pour le lancement à la connexion.
@@ -25,7 +26,7 @@ Linux, Windows et macOS.
 
 - Les inscriptions sont **désactivées** sauf si l'app est lancée avec `EPIPLAN_ENABLE_WRITES=1`. Chaque inscription est d'abord simulée (dry run), puis confirmée. 5 au plus par lancement (`EPIPLAN_MAX_WRITES`), toutes notées dans `audit.jsonl`.
 - Jetons dans `~/.config/epiplan/tokens.json`, lisibles par l'utilisateur seul (`0600` sous Unix).
-- Seul réseau : `https://my.epitech.eu/api`. Content Security Policy stricte (aucun script externe), prototypes JS figés, permissions Tauri minimales (`core:default`, `notification:default`).
+- Réseau : `https://my.epitech.eu/api`, et seulement si Teams est connecté `login.microsoftonline.com` et `graph.microsoft.com` (depuis Rust, jamais depuis la page). Content Security Policy stricte (aucun script externe), prototypes JS figés, permissions Tauri minimales (`core:default`, `notification:default`).
 - Une seule instance à la fois : un second lancement remet la fenêtre existante au premier plan (sauf avec `--hidden`). Seul « Quitter » dans la barre système arrête l'app.
 
 ## Installer sur Linux
@@ -77,6 +78,18 @@ hl.window_rule({match = {title = "^(Epiplan rappel centre)$" }, center = true})
 L'app lit les jetons de `~/.config/epiplan/tokens.json`, créés par `epiplan login`
 ([outils Python epiplan](https://github.com/daniilsys/epiplan)). Pour renouveler la session toute seule,
 elle cherche le script de connexion dans `~/epiplan/epilogin.py` : installe les outils à cet endroit.
+
+## Teams
+
+Une app Microsoft dans le tenant de l'école, créée une fois (https://entra.microsoft.com › App registrations) :
+1. *New registration* : nom `Epiplan`, *Accounts in this organizational directory only*, pas de Redirect URI.
+2. *Authentication* › *Allow public client flows* : **Yes**.
+3. *API permissions* › Microsoft Graph › *Delegated* : `ChannelMessage.Read.All`, `Team.ReadBasic.All`,
+   `Channel.ReadBasic.All`, `offline_access` (et `User.Read`, déjà présent).
+
+Puis dans Epiplan, Paramètres › Teams : l'*Application (client) ID* et le *Directory (tenant) ID*, « Se connecter »
+(un code à entrer sur microsoft.com/devicelogin), l'équipe et le canal à suivre. Tout est enregistré dans
+`~/.config/epiplan/teams.json` (`0600`). Les élèves d'une même école peuvent utiliser la même app.
 
 ## Développement
 

@@ -14,6 +14,7 @@ import { Inbox } from "./pages/Inbox";
 import { Modules } from "./pages/Modules";
 import { Rules as RulesPage } from "./pages/Rules";
 import { Settings } from "./pages/Settings";
+import { Teams } from "./pages/Teams";
 import { Week } from "./pages/Week";
 
 const typing = (e: KeyboardEvent) =>
@@ -254,6 +255,7 @@ export default function App() {
                   <Inbox writes={writes} version={version} notify={notify} onOpen={openEvent} onChanged={refresh} upcoming={upcoming} />
                 )}
                 {page === "modules" && <Modules settings={rules} version={version} />}
+                {page === "teams" && <Teams version={version} onSettings={() => setPage("settings")} />}
                 {page === "rules" && (
                   <RulesPage
                     settings={rules}

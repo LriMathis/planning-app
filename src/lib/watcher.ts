@@ -14,7 +14,17 @@ const upcomingKey = (today: Date) => `upcoming:${ymd(today)}`;
 
 type Snap = Record<string, { title: string; start: string; end: string }>;
 
-const KEYS = { snap: "planning.snapshot", seen: "planning.seenProposals", reminded: "planning.reminded" };
+const KEYS = {
+  snap: "planning.snapshot",
+  seen: "planning.seenProposals",
+  reminded: "planning.reminded",
+  teams: "planning.seenTeamsPosts",
+};
+
+/** Posts of the followed Teams channel not announced yet (the first check only remembers them). */
+export function freshPosts<T extends { id: string }>(posts: T[], seen: string[] | null): T[] {
+  return seen ? posts.filter((p) => !seen.includes(p.id)) : [];
+}
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -170,6 +180,34 @@ export function useWatcher({ prefs, version, toast }: Options) {
     // App bumps `version` on Ctrl+R, after each registration and every `refreshMinutes`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, prefs.notifyChanges, prefs.notifyProposals]);
+
+  // New posts in the followed Teams channel, at each refresh (same cache as the Teams page).
+  useEffect(() => {
+    if (!prefs.notifyTeams) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await api.teamsStatus();
+        if (!status.signedIn || !status.channel) return;
+        const posts = await cached("teams:posts", version, () => api.teamsPosts());
+        if (cancelled) return;
+        const seen = read<string[] | null>(KEYS.teams, null);
+        const fresh = freshPosts(posts, seen);
+        const where = `Teams · ${status.channel.name}`;
+        if (fresh.length === 1) {
+          const p = fresh[0];
+          announce(where, `${p.author} : ${p.subject ?? p.text.split("\n")[0]}`);
+        } else if (fresh.length > 1) announce(where, `${fresh.length} nouveaux messages`);
+        write(KEYS.teams, [...new Set([...(seen ?? []), ...posts.map((p) => p.id)])].slice(-300));
+      } catch {
+        /* not signed in or offline: the Teams page shows why */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, prefs.notifyTeams]);
 
   // Reminders, checked every 30 s against the last known registered activities.
   useEffect(() => {

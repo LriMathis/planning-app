@@ -324,7 +324,7 @@ fn python_for(script: &Path) -> PathBuf {
 
 /// Writes a secret file readable by the user only (0600 on Unix).
 /// On Windows the file inherits the ACL of the user's profile folder, which is already private.
-fn write_private(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write_private(path: &Path, text: &str) -> Result<(), String> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
