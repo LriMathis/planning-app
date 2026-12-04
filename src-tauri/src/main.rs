@@ -8,6 +8,7 @@ mod autostart;
 mod reminder;
 
 use std::collections::HashMap;
+use std::io::IsTerminal;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -328,6 +329,11 @@ const HIDDEN_FLAG: &str = "--hidden";
 /// Event the frontend listens to: the tray's "Actualiser" runs the same refresh as Ctrl R.
 const REFRESH_EVENT: &str = "tray-refresh";
 
+/// Closing the window should end dev runs and terminal launches, not leave the shell waiting.
+fn quits_on_close() -> bool {
+    cfg!(debug_assertions) || std::io::stdout().is_terminal() || std::io::stderr().is_terminal()
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -443,12 +449,17 @@ fn main() {
             reminder::preview_from_args(app.handle(), &args);
             Ok(())
         })
-        // Closing the window hides it: the webview (and its watcher) keeps running. "Quitter" in the tray quits.
+        // Normally closing the window hides it: the webview (and its watcher) keeps running.
+        // From a terminal (or `tauri dev`), quit instead so the shell command ends. "Quitter" still quits.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
-                    api.prevent_close();
-                    let _ = window.hide();
+                    if quits_on_close() {
+                        window.app_handle().exit(0);
+                    } else {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
             }
         })
