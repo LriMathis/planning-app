@@ -47,7 +47,7 @@ export interface DeviceCode {
 }
 export type LoginPoll = { state: "pending" } | { state: "done"; account: string | null } | { state: "failed"; error: string };
 export type AutoPick = { state: "picked"; team: Named; channel: Named } | { state: "choose"; teams: Named[] };
-/** A post of the followed Teams channel (plain text). */
+/** A post of the followed Teams channel, its text as a small Markdown subset (see lib/markdown). */
 export interface TeamsPost {
   id: string;
   author: string;
@@ -58,6 +58,9 @@ export interface TeamsPost {
   created: string;
   url: string | null;
   replies: number | null;
+  /** An announcement's banner (relay only): a title and Teams' own colour theme name, never a photo. */
+  bannerTitle: string | null;
+  bannerColor: string | null;
 }
 export type ReminderStyle = "island" | "card" | "center";
 

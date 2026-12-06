@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type TeamsPost, type TeamsStatus } from "../lib/api";
 import { useCached } from "../lib/cache";
+import { renderMarkdown, stripMarkdown } from "../lib/markdown";
 import { Avatar, Button, Empty, PageHeader, StaleNotice } from "../components/ui";
 
 type Props = { version: number; onSettings: () => void };
@@ -37,31 +38,55 @@ function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
   );
 }
 
+/** Teams' own announcement colour themes map to real hues here; an unknown name still gets a
+ * reasonable colour from its name (e.g. "darkTeal" -> teal, darker) rather than nothing. */
+const BANNER_HUES: Record<string, string> = {
+  red: "#c4314b", orange: "#ca5010", yellow: "#986f0b", green: "#0b6a0b", teal: "#038387",
+  blue: "#0078d4", purple: "#5c2e91", pink: "#e3008c", gray: "#5c6269", mulberry: "#a4262c",
+};
+function bannerColorOf(theme: string | null): string {
+  if (!theme) return "var(--accent)";
+  const dark = theme.toLowerCase().startsWith("dark");
+  const key = Object.keys(BANNER_HUES).find((k) => theme.toLowerCase().includes(k));
+  if (!key) return "var(--accent)";
+  return dark ? `color-mix(in srgb, ${BANNER_HUES[key]} 80%, black)` : BANNER_HUES[key];
+}
+
 function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
   const long = p.text.length > FOLD_AT;
   const [open, setOpen] = useState(!long);
+  const openLink = (url: string) => api.openMicrosoftUrl(url);
 
   return (
-    <article className={`relative flex gap-3 rounded-lg px-3 py-3.5 transition-colors ${fresh ? "bg-accent/[0.07]" : "hover:bg-line/50"}`}>
+    <article className={`relative overflow-hidden rounded-lg transition-colors ${fresh ? "bg-accent/[0.07]" : "hover:bg-line/50"}`}>
       {fresh && <span className="absolute top-4 bottom-4 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
-      <Avatar name={p.author} size={34} ring={false} />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-[13px] font-semibold text-fg">{p.author}</span>
-          <span className="text-xs text-faint">{postDate(p.created)}</span>
-          {p.channel && <span className="rounded-full border border-line px-1.5 py-0.5 text-[11px] text-faint">{p.channel}</span>}
-          {fresh && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-accent">
-              <span className="size-1.5 rounded-full bg-current" />
-              Nouveau
-            </span>
-          )}
-        </p>
-        {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
-        <p className={`mt-1 max-w-prose text-[13px] leading-relaxed whitespace-pre-line text-muted ${open ? "" : "line-clamp-6"}`}>
-          {p.text}
-        </p>
-        {long && (
+      {p.bannerTitle && (
+        <div
+          className="flex items-center px-4 py-3 text-[15px] font-semibold text-white"
+          style={{ background: `linear-gradient(135deg, ${bannerColorOf(p.bannerColor)}, color-mix(in srgb, ${bannerColorOf(p.bannerColor)} 70%, black))` }}
+        >
+          {p.bannerTitle}
+        </div>
+      )}
+      <div className="flex gap-3 px-3 py-3.5">
+        <Avatar name={p.author} size={34} ring={false} />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-[13px] font-semibold text-fg">{p.author}</span>
+            <span className="text-xs text-faint">{postDate(p.created)}</span>
+            {p.channel && <span className="rounded-full border border-line px-1.5 py-0.5 text-[11px] text-faint">{p.channel}</span>}
+            {fresh && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-accent">
+                <span className="size-1.5 rounded-full bg-current" />
+                Nouveau
+              </span>
+            )}
+          </p>
+          {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
+          <div className="mt-1 max-w-prose space-y-2 text-[13px] leading-relaxed text-muted [&_a]:break-words [&_li]:marker:text-faint">
+            {open ? renderMarkdown(p.text, openLink) : <p>{stripMarkdown(p.text).slice(0, FOLD_AT)}…</p>}
+          </div>
+          {long && (
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -90,6 +115,7 @@ function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
             )}
           </div>
         )}
+        </div>
       </div>
     </article>
   );

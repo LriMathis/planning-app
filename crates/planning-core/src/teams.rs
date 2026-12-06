@@ -91,6 +91,12 @@ pub struct Post {
     pub created: String,
     pub url: Option<String>,
     pub replies: Option<u32>,
+    /// An announcement post's banner, when it has one (relay only): the title and Teams' own
+    /// named colour theme (e.g. "mulberryRed"), mapped to a real colour by the app. Never a
+    /// photo: a custom uploaded image would need the same admin-gated Graph permission as the
+    /// messages themselves.
+    pub banner_title: Option<String>,
+    pub banner_color: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -451,6 +457,10 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
         text: String,
         created: String,
         url: Option<String>,
+        #[serde(default)]
+        banner_title: Option<String>,
+        #[serde(default)]
+        banner_color: Option<String>,
     }
     let Some(token) = epitech_token else {
         return Err("non connecté à my.epitech.eu".into());
@@ -463,7 +473,7 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
     let items: Vec<RelayPost> = r.json().map_err(|e| format!("relais : {e}"))?;
     let mut out: Vec<Post> = items
         .into_iter()
-        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
+        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_markdown(&m.text), created: m.created, url: m.url, replies: None, banner_title: m.banner_title, banner_color: m.banner_color })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     Ok(out)
@@ -502,6 +512,10 @@ fn todo_posts() -> Result<Vec<Post>, String> {
         text: String,
         created: String,
         url: Option<String>,
+        #[serde(default)]
+        banner_title: Option<String>,
+        #[serde(default)]
+        banner_color: Option<String>,
     }
     let list_id = ensure_todo_list()?;
     let v = get(&format!("/me/todo/lists/{list_id}/tasks?$top=200&$select=id,body,createdDateTime,status"))?;
@@ -523,7 +537,7 @@ fn todo_posts() -> Result<Vec<Post>, String> {
         .filter(|t| t.get("status").and_then(Value::as_str) != Some("completed"))
         .filter_map(|t| t.pointer("/body/content").and_then(Value::as_str))
         .filter_map(|content| serde_json::from_str::<RelayPost>(content).ok())
-        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
+        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_markdown(&m.text), created: m.created, url: m.url, replies: None, banner_title: m.banner_title, banner_color: m.banner_color })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     out.truncate(30);
@@ -547,11 +561,90 @@ fn parse_post(m: &Value) -> Option<Post> {
         author,
         channel: None, // Graph always reads the one followed channel: no need to label it.
         subject: m.get("subject").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(String::from),
-        text: if html { html_to_text(body) } else { body.trim().to_string() },
+        text: if html { html_to_markdown(body) } else { body.trim().to_string() },
         created: m.get("createdDateTime")?.as_str()?.into(),
         url: m.get("webUrl").and_then(Value::as_str).map(String::from),
         replies: m.get("replies").and_then(Value::as_array).map(|r| r.len() as u32),
+        banner_title: None, // Graph path: fetchable the same way, not wired up yet.
+        banner_color: None,
     })
+}
+
+/// Teams HTML to a small Markdown subset: **bold**, *italic*, `[text](url)` links, bullet and
+/// numbered lists, paragraph breaks. Unknown tags are dropped like in `html_to_text`, their text
+/// content kept; the app renders this with its own tiny markdown renderer (never raw HTML).
+pub fn html_to_markdown(html: &str) -> String {
+    #[derive(Clone, Copy)]
+    enum ListKind {
+        Bullet,
+        Number(u32),
+    }
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    let mut lists: Vec<ListKind> = Vec::new();
+    let mut link_stack: Vec<String> = Vec::new();
+    while let Some(i) = rest.find('<') {
+        out.push_str(&rest[..i]);
+        let Some(j) = rest[i..].find('>') else {
+            rest = &rest[i..];
+            break;
+        };
+        let raw = &rest[i + 1..i + j];
+        let closing = raw.starts_with('/');
+        let body = raw.trim_start_matches('/');
+        let name = body.split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("").to_ascii_lowercase();
+        match name.as_str() {
+            "br" => out.push('\n'),
+            "p" | "div" | "tr" | "h1" | "h2" | "h3" if !closing => out.push_str("\n\n"),
+            "p" | "div" | "tr" | "h1" | "h2" | "h3" => out.push('\n'),
+            "strong" | "b" => out.push_str("**"),
+            "em" | "i" => out.push('*'),
+            "ul" if !closing => lists.push(ListKind::Bullet),
+            "ol" if !closing => lists.push(ListKind::Number(0)),
+            "ul" | "ol" => {
+                lists.pop();
+                out.push('\n');
+            }
+            "li" if !closing => {
+                out.push('\n');
+                match lists.last_mut() {
+                    Some(ListKind::Number(n)) => {
+                        *n += 1;
+                        out.push_str(&format!("{n}. "));
+                    }
+                    _ => out.push_str("- "),
+                }
+            }
+            "a" if !closing => {
+                let href = body
+                    .split_whitespace()
+                    .find_map(|a| a.strip_prefix("href=\"").map(|v| v.trim_end_matches('"')))
+                    .unwrap_or("");
+                link_stack.push(href.to_string());
+                out.push('[');
+            }
+            "a" => out.push_str(&format!("]({})", link_stack.pop().unwrap_or_default())),
+            _ => {}
+        }
+        rest = &rest[i + j + 1..];
+    }
+    out.push_str(rest);
+    collapse_blank_lines(&decode_entities(&out))
+}
+
+/// At most one blank line in a row, no trailing spaces, no leading/trailing blank lines.
+fn collapse_blank_lines(text: &str) -> String {
+    let mut lines: Vec<&str> = Vec::new();
+    for line in text.lines().map(str::trim_end) {
+        if line.trim().is_empty() && lines.last().is_none_or(|l| l.trim().is_empty()) {
+            continue;
+        }
+        lines.push(line);
+    }
+    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+        lines.pop();
+    }
+    lines.join("\n")
 }
 
 /// Teams HTML to plain text: line breaks kept, tags dropped, common entities decoded.
@@ -639,6 +732,15 @@ mod tests {
         assert_eq!(
             html_to_text(html),
             "Bonjour à tous,\n\nLe Kick-off est déplacé & c'est demain.\nSalle B"
+        );
+    }
+
+    #[test]
+    fn html_becomes_markdown() {
+        let html = "<p>Salut <strong>tous</strong>, <em>lisez</em> ceci :</p><ul><li>Un</li><li>Deux</li></ul><ol><li>Premier</li><li>Second</li></ol><p>Voir <a href=\"https://example.com\">le site</a>.</p>";
+        assert_eq!(
+            html_to_markdown(html),
+            "Salut **tous**, *lisez* ceci :\n\n- Un\n- Deux\n\n1. Premier\n2. Second\n\nVoir [le site](https://example.com)."
         );
     }
 
