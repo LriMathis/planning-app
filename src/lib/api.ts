@@ -13,8 +13,9 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 
 const translated = (r: ActionResult): ActionResult => (r.error ? { ...r, error: frenchError(r.error) } : r);
 
-/** A reminder popup (src-tauri/src/reminder.rs). `id` 0: the settings' preview. */
+/** An activity reminder popup (src-tauri/src/reminder.rs). `id` 0: the settings' preview. */
 export interface Reminder {
+  kind: "activity";
   style: ReminderStyle;
   id: number;
   title: string;
@@ -24,6 +25,24 @@ export interface Reminder {
   slot: boolean;
   leave: boolean;
 }
+/** A new post, as the Teams popup shows it. */
+export interface TeamsMessage {
+  id: string;
+  author: string;
+  channel: string;
+  /** Plain text, already shortened. */
+  preview: string;
+  created: string;
+  bannerTitle: string | null;
+  bannerColor: string | null;
+}
+/** New posts of the followed channel(s) in the same popup window, newest first. */
+export interface TeamsAlert {
+  kind: "teams";
+  style: ReminderStyle;
+  messages: TeamsMessage[];
+}
+export type Popup = Reminder | TeamsAlert;
 export interface Named {
   id: string;
   name: string;
@@ -92,10 +111,13 @@ export const api = {
   followedIn: (ids: number[]) => invoke<Record<string, string[]>>("followed_in", { ids }),
   /** Drops the backend's short read cache (before a refresh). */
   clearCache: () => invoke<void>("clear_cache"),
-  showReminder: (reminder: Reminder) => invoke<void>("show_reminder", { reminder }),
-  reminderData: () => invoke<Reminder | null>("reminder_data"),
+  showReminder: (reminder: Popup) => invoke<void>("show_reminder", { reminder }),
+  reminderData: () => invoke<Popup | null>("reminder_data"),
   closeReminder: () => invoke<void>("close_reminder"),
   openFromReminder: (id: number) => invoke<void>("open_from_reminder", { id }),
+  /** Closes the popup only when it shows Teams messages (the Teams page was opened). */
+  closeTeamsPopup: () => invoke<void>("close_teams_popup"),
+  openTeamsFromPopup: () => invoke<void>("open_teams_from_popup"),
   teamsStatus: () => invoke<TeamsStatus>("teams_status"),
   teamsSetApp: (clientId: string, tenantId: string) => invoke<void>("teams_set_app", { clientId, tenantId }),
   teamsLoginStart: () => invoke<DeviceCode>("teams_login_start"),

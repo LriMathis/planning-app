@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type TeamsPost, type TeamsStatus } from "../lib/api";
 import { useCached } from "../lib/cache";
 import { renderMarkdown } from "../lib/markdown";
+import { bannerColorOf, postDate, teamsReady } from "../lib/teams";
 import { Avatar, Button, Empty, PageHeader, StaleNotice } from "../components/ui";
 
 type Props = { version: number; onSettings: () => void };
@@ -10,15 +11,6 @@ type Props = { version: number; onSettings: () => void };
 const READ_KEY = "planning.teamsReadAt";
 /** Longer than this, a message starts folded with a "Lire la suite". */
 const FOLD_AT = 360;
-
-export function postDate(iso: string, now = new Date()) {
-  const d = new Date(iso);
-  const minutes = Math.round((now.getTime() - d.getTime()) / 60_000);
-  if (minutes < 1) return "à l'instant";
-  if (minutes < 60) return `il y a ${minutes} min`;
-  if (minutes < 6 * 60) return `il y a ${Math.round(minutes / 60)} h`;
-  return d.toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
 
 /** "Vendredi 4 décembre" for a real UTC instant, in the reader's own timezone. */
 function dayTitle(iso: string) {
@@ -36,20 +28,6 @@ function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
       <path d={d} />
     </svg>
   );
-}
-
-/** Teams' own announcement colour themes map to real hues here; an unknown name still gets a
- * reasonable colour from its name (e.g. "darkTeal" -> teal, darker) rather than nothing. */
-const BANNER_HUES: Record<string, string> = {
-  red: "#c4314b", orange: "#ca5010", yellow: "#986f0b", green: "#0b6a0b", teal: "#038387",
-  blue: "#0078d4", purple: "#5c2e91", pink: "#e3008c", gray: "#5c6269", mulberry: "#a4262c",
-};
-function bannerColorOf(theme: string | null): string {
-  if (!theme) return "var(--accent)";
-  const dark = theme.toLowerCase().startsWith("dark");
-  const key = Object.keys(BANNER_HUES).find((k) => theme.toLowerCase().includes(k));
-  if (!key) return "var(--accent)";
-  return dark ? `color-mix(in srgb, ${BANNER_HUES[key]} 80%, black)` : BANNER_HUES[key];
 }
 
 function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
@@ -132,7 +110,7 @@ export function Teams({ version, onSettings }: Props) {
   const [readAt, setReadAt] = useState(() => localStorage.getItem(READ_KEY) ?? "");
   // The relay (mail, Cloudflare…) needs no Microsoft sign-in at all: only my.epitech.eu's own
   // token, which Epiplan already has. To Do and direct Graph reading do need a Microsoft account.
-  const ready = Boolean(status?.relayConfigured || (status?.signedIn && (status.channel || status.useTodo)));
+  const ready = teamsReady(status);
   const { data: posts, error, savedAt } = useCached<TeamsPost[]>(
     ready ? "teams:posts" : "teams:off",
     version,
@@ -142,6 +120,11 @@ export function Teams({ version, onSettings }: Props) {
   useEffect(() => {
     api.teamsStatus().then(setStatus).catch(() => setStatus(null));
   }, [version]);
+
+  // The messages are on screen now: a Teams popup still open has nothing more to say.
+  useEffect(() => {
+    api.closeTeamsPopup().catch(() => undefined);
+  }, []);
 
   const unread = useMemo(() => (posts ?? []).filter((p) => readAt !== "" && p.created > readAt).length, [posts, readAt]);
   // Seen once the page shows them: a tick later, so the "Nouveau" markers still flash on open.

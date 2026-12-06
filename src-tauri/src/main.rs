@@ -430,6 +430,8 @@ fn main() {
             reminder::reminder_data,
             reminder::close_reminder,
             reminder::open_from_reminder,
+            reminder::close_teams_popup,
+            reminder::open_teams_from_popup,
             autostart::autostart_state,
             autostart::set_autostart,
             teams::teams_status,

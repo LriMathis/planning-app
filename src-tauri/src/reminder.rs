@@ -1,5 +1,6 @@
-//! Reminder popups: a small borderless window above everything (island, card or centred card),
-//! instead of a desktop notification. The page is the app's own (`index.html#reminder`).
+//! Popups: a small borderless window above everything (island, card or centred card), instead
+//! of a desktop notification. The same window shows an activity reminder or new Teams messages,
+//! depending on what it is given. The page is the app's own (`index.html#reminder`).
 //!
 //! Placement: on X11, Windows and macOS the window places itself. Wayland lets no app do that:
 //! Hyprland places it with window rules matched on the title (see README), and on other Wayland
@@ -18,11 +19,27 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 /// Asks the main window to open an activity sheet (payload: the event id).
 pub const OPEN_EVENT: &str = "open-event";
 
+/// What a popup shows, in one of the three styles.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Reminder {
+pub struct Popup {
     /// "island" | "card" | "center"
     pub style: String,
+    #[serde(flatten)]
+    pub content: Content,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Content {
+    Activity(Activity),
+    /// One or more new posts of the followed channel(s), newest first.
+    Teams { messages: Vec<TeamsMessage> },
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Activity {
     /// 0 for the settings' preview: "open" then only shows the app.
     pub id: i64,
     pub title: String,
@@ -34,16 +51,52 @@ pub struct Reminder {
     pub leave: bool,
 }
 
-#[derive(Default)]
-pub struct Current(pub Mutex<Option<Reminder>>);
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamsMessage {
+    pub id: String,
+    pub author: String,
+    pub channel: String,
+    /// Plain text, already shortened.
+    pub preview: String,
+    pub created: String,
+    pub banner_title: Option<String>,
+    /// Teams' own colour theme name ("mulberryRed"…).
+    pub banner_color: Option<String>,
+}
 
-/// Logical size of each style. The island's window has the size of its open state; the pill
-/// sits at the top of it and the rest stays transparent.
-fn size_of(style: &str) -> (f64, f64) {
-    match style {
-        "island" => (460.0, 170.0),
-        "center" => (420.0, 260.0),
-        _ => (360.0, 172.0),
+/// Asks the main window to show the Teams page.
+pub const OPEN_TEAMS: &str = "open-teams";
+/// At most this many messages are listed; the rest is a "+N".
+const MAX_ROWS: usize = 4;
+
+#[derive(Default)]
+pub struct Current(pub Mutex<Option<Popup>>);
+
+/// Logical size of each style for what it shows. The island's window has the size of its open
+/// state; the pill sits at the top of it and the rest stays transparent. Card and centre fill
+/// their window, so these follow the layout of ReminderPopup.tsx / TeamsPopup.tsx.
+fn size_of(popup: &Popup) -> (f64, f64) {
+    let style = popup.style.as_str();
+    match &popup.content {
+        Content::Activity(_) => match style {
+            "island" => (460.0, 170.0),
+            "center" => (420.0, 260.0),
+            _ => (360.0, 172.0),
+        },
+        Content::Teams { messages } => {
+            let rows = messages.len().min(MAX_ROWS) as f64;
+            let more = if messages.len() > MAX_ROWS { 22.0 } else { 0.0 };
+            let banner = messages.first().is_some_and(|m| m.banner_color.is_some());
+            match (style, messages.len()) {
+                ("island", 1) => (460.0, 196.0),
+                ("island", _) => (480.0, 112.0 + 60.0 * rows + more),
+                ("center", 1) => (420.0, 348.0),
+                ("center", _) => (420.0, 168.0 + 58.0 * rows + more),
+                (_, 1) => (380.0, if banner { 238.0 } else { 206.0 }),
+                _ => (380.0, 112.0 + 54.0 * rows + more),
+            }
+        }
     }
 }
 
@@ -57,7 +110,7 @@ fn title_of(style: &str) -> &'static str {
 }
 
 #[tauri::command]
-pub fn show_reminder(app: AppHandle, current: State<'_, Current>, reminder: Reminder) -> Result<(), String> {
+pub fn show_reminder(app: AppHandle, current: State<'_, Current>, reminder: Popup) -> Result<(), String> {
     show(&app, &current, reminder)
 }
 
@@ -67,25 +120,33 @@ pub fn preview_from_args(app: &AppHandle, args: &[String]) {
     let Some(i) = args.iter().position(|a| a == "--preview-reminder") else { return };
     let style = args.get(i + 1).cloned().unwrap_or_else(|| "card".into());
     let at = |min: i64| (chrono::Local::now() + chrono::Duration::minutes(min)).format("%Y-%m-%dT%H:%M%:z").to_string();
-    let sample = Reminder {
+    let sample = Popup {
         style,
-        id: 0,
-        title: "Mid-term ORGANIZED".into(),
-        module: "G-PRO-100".into(),
-        start: at(5),
-        end: at(25),
-        slot: true,
-        leave: true,
+        content: Content::Activity(Activity {
+            id: 0,
+            title: "Mid-term ORGANIZED".into(),
+            module: "G-PRO-100".into(),
+            start: at(5),
+            end: at(25),
+            slot: true,
+            leave: true,
+        }),
     };
     let _ = show(app, &app.state::<Current>(), sample);
 }
 
-fn show(app: &AppHandle, current: &Current, reminder: Reminder) -> Result<(), String> {
+fn show(app: &AppHandle, current: &Current, popup: Popup) -> Result<(), String> {
+    // An activity reminder on screen stays: Teams messages then go to a system notification.
+    let teams = matches!(popup.content, Content::Teams { .. });
+    let reminder_shown = matches!(*crate::lock(&current.0), Some(Popup { content: Content::Activity(_), .. }));
+    if teams && reminder_shown && app.webview_windows().keys().any(|l| l.starts_with(LABEL_PREFIX)) {
+        return Err("Un rappel d'activité est déjà affiché".into());
+    }
     close_all(app);
-    let style = reminder.style.clone();
-    *crate::lock(&current.0) = Some(reminder);
+    let style = popup.style.clone();
+    let (w, h) = size_of(&popup);
+    *crate::lock(&current.0) = Some(popup);
 
-    let (w, h) = size_of(&style);
     let label = format!("{LABEL_PREFIX}{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html#reminder".into()))
         .title(title_of(&style))
@@ -126,7 +187,7 @@ fn show(app: &AppHandle, current: &Current, reminder: Reminder) -> Result<(), St
 
 /// What the popup page shows (it asks once loaded).
 #[tauri::command]
-pub fn reminder_data(current: State<'_, Current>) -> Option<Reminder> {
+pub fn reminder_data(current: State<'_, Current>) -> Option<Popup> {
     crate::lock(&current.0).clone()
 }
 
@@ -139,14 +200,31 @@ fn close_all(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub fn close_reminder(app: AppHandle) {
+pub fn close_reminder(app: AppHandle, current: State<'_, Current>) {
     close_all(&app);
+    *crate::lock(&current.0) = None;
+}
+
+/// The Teams page was opened: a Teams popup has nothing more to say (a reminder stays).
+#[tauri::command]
+pub fn close_teams_popup(app: AppHandle, current: State<'_, Current>) {
+    if matches!(*crate::lock(&current.0), Some(Popup { content: Content::Teams { .. }, .. })) {
+        close_reminder(app, current);
+    }
+}
+
+/// "Ouvrir dans Epiplan" on a Teams popup: closes it, brings the app forward on the Teams page.
+#[tauri::command]
+pub fn open_teams_from_popup(app: AppHandle, current: State<'_, Current>) {
+    close_reminder(app.clone(), current);
+    crate::show_main(&app);
+    let _ = app.emit_to("main", OPEN_TEAMS, ());
 }
 
 /// "Voir l'activité": closes the popup, brings the app forward on that activity.
 #[tauri::command]
-pub fn open_from_reminder(app: AppHandle, id: i64) {
-    close_reminder(app.clone());
+pub fn open_from_reminder(app: AppHandle, current: State<'_, Current>, id: i64) {
+    close_reminder(app.clone(), current);
     crate::show_main(&app);
     if id > 0 {
         let _ = app.emit_to("main", OPEN_EVENT, id);
@@ -164,5 +242,27 @@ pub fn prefer_x11() {
         if wayland && !hyprland && std::env::var_os("GDK_BACKEND").is_none() {
             std::env::set_var("GDK_BACKEND", "x11");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_both_kinds_from_the_page() {
+        let a: Popup = serde_json::from_str(
+            r#"{"style":"card","kind":"activity","id":1,"title":"T","module":"M","start":"s","end":"e","slot":false,"leave":true}"#,
+        )
+        .unwrap();
+        assert!(matches!(a.content, Content::Activity(Activity { leave: true, .. })));
+        let t: Popup = serde_json::from_str(
+            r#"{"style":"island","kind":"teams","messages":[{"id":"1","author":"A","channel":"Général","preview":"p","created":"c","bannerTitle":null,"bannerColor":"mulberryRed"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(size_of(&t), (460.0, 196.0));
+        let back = serde_json::to_value(&t).unwrap();
+        assert_eq!(back["kind"], "teams");
+        assert_eq!(back["messages"][0]["bannerColor"], "mulberryRed");
     }
 }

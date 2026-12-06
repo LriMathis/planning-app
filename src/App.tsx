@@ -137,6 +137,12 @@ export default function App() {
     return () => void unlisten.then((stop) => stop?.());
   }, [openEvent]);
 
+  // "Ouvrir dans Epiplan" in a Teams popup.
+  useEffect(() => {
+    const unlisten = listen("open-teams", () => setPage("teams")).catch(() => undefined);
+    return () => void unlisten.then((stop) => stop?.());
+  }, []);
+
   // "Actualiser" in the tray menu.
   useEffect(() => {
     const unlisten = listen("tray-refresh", refresh).catch(() => undefined);

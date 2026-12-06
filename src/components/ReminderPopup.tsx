@@ -1,10 +1,12 @@
-// The reminder popup window (index.html#reminder): island, card or centred card.
-// Its data comes from the Rust side (show_reminder), its look from the app's saved theme.
+// The popup window (index.html#reminder): island, card or centred card, for an activity reminder
+// or new Teams messages (TeamsPopup). Its data comes from the Rust side (show_reminder), its
+// look from the app's saved theme.
 
 import { useEffect, useState } from "react";
-import { api, type Reminder } from "../lib/api";
+import { api, type Popup, type Reminder } from "../lib/api";
 import { moduleColor } from "../lib/colors";
 import { hm } from "../lib/format";
+import { TeamsPopup } from "./TeamsPopup";
 
 /** The card closes by itself after this long; the island folds into its pill. */
 const CARD_MS = 20_000;
@@ -22,22 +24,30 @@ function useClock() {
 const left = (n: number) => (n <= 0 ? "maintenant" : `dans ${n} min`);
 
 export function ReminderPopup() {
-  const [r, setR] = useState<Reminder | null>(null);
-  const [open, setOpen] = useState(true);
-  const now = useClock();
-  const minutes = r ? Math.max(0, Math.ceil((Date.parse(r.start) - now) / 60_000)) : 0;
+  const [popup, setPopup] = useState<Popup | null>(null);
 
   useEffect(() => {
-    api.reminderData().then(setR).catch(() => api.closeReminder());
+    api
+      .reminderData()
+      .then((p) => (p ? setPopup(p) : api.closeReminder()))
+      .catch(() => api.closeReminder());
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && api.closeReminder();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  if (!popup) return null;
+  return popup.kind === "teams" ? <TeamsPopup alert={popup} /> : <ActivityPopup r={popup} />;
+}
+
+function ActivityPopup({ r }: { r: Reminder }) {
+  const [open, setOpen] = useState(true);
+  const now = useClock();
+  const minutes = Math.max(0, Math.ceil((Date.parse(r.start) - now) / 60_000));
+
   // Island: folds after a few seconds and stays as a pill until the activity starts.
   // Card: goes away by itself. Centre: stays until a click.
   useEffect(() => {
-    if (!r) return;
     if (r.style === "card") {
       const id = window.setTimeout(() => api.closeReminder(), CARD_MS);
       return () => window.clearTimeout(id);
@@ -48,12 +58,11 @@ export function ReminderPopup() {
     }
   }, [r, open]);
   // The pill goes once the activity has started.
-  const started = r !== null && now > Date.parse(r.start) + 60_000;
+  const started = now > Date.parse(r.start) + 60_000;
   useEffect(() => {
-    if (r?.style === "island" && started) api.closeReminder();
+    if (r.style === "island" && started) api.closeReminder();
   }, [r, started]);
 
-  if (!r) return null;
   const color = moduleColor(r.module);
   const hours = `${hm(r.start)}–${hm(r.end)}`;
   const when = r.slot ? `Ton créneau : ${hours}` : hours;

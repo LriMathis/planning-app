@@ -7,6 +7,7 @@ import { api } from "./api";
 import { cached, peekCached } from "./cache";
 import { addDays, hm, longDay, ymd } from "./format";
 import { notify } from "./notify";
+import { teamsReady, toMessage } from "./teams";
 import type { Prefs } from "./prefs";
 import type { EventDetail, EventView, SlotView, WeekItem } from "./types";
 
@@ -188,17 +189,22 @@ export function useWatcher({ prefs, version, toast }: Options) {
     (async () => {
       try {
         const status = await api.teamsStatus();
-        if (!status.signedIn || !status.channel) return;
+        if (!teamsReady(status)) return;
         const posts = await cached("teams:posts", version, () => api.teamsPosts());
         if (cancelled) return;
         const seen = read<string[] | null>(KEYS.teams, null);
         const fresh = freshPosts(posts, seen);
-        const where = `Teams · ${status.channel.name}`;
-        if (fresh.length === 1) {
-          const p = fresh[0];
-          announce(where, `${p.author} : ${p.subject ?? p.text.split("\n")[0]}`);
-        } else if (fresh.length > 1) announce(where, `${fresh.length} nouveaux messages`);
         write(KEYS.teams, [...new Set([...(seen ?? []), ...posts.map((p) => p.id)])].slice(-300));
+        if (fresh.length === 0) return;
+        const channel = status.channel?.name ?? "Teams";
+        const where = `Teams · ${channel}`;
+        const body =
+          fresh.length === 1 ? `${fresh[0].author} : ${fresh[0].subject ?? fresh[0].text.split("\n")[0]}` : `${fresh.length} nouveaux messages`;
+        if (prefs.teamsPopupStyle === "none") return announce(where, body);
+        toast(`${where} : ${body.split("\n")[0]}`);
+        // Several at once: one grouped popup. An activity reminder on screen wins: then a notification.
+        const messages = fresh.map((p) => toMessage(p, channel));
+        api.showReminder({ kind: "teams", style: prefs.teamsPopupStyle, messages }).catch(() => notify(where, body));
       } catch {
         /* not signed in or offline: the Teams page shows why */
       }
@@ -207,7 +213,7 @@ export function useWatcher({ prefs, version, toast }: Options) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, prefs.notifyTeams]);
+  }, [version, prefs.notifyTeams, prefs.teamsPopupStyle]);
 
   // Reminders, checked every 30 s against the last known registered activities.
   useEffect(() => {
@@ -225,7 +231,7 @@ export function useWatcher({ prefs, version, toast }: Options) {
         if (prefs.reminderPopup === "none") notify(title, body);
         else
           api
-            .showReminder({ style: prefs.reminderPopup, id: t.id, title: t.title, module: t.module, start: t.start, end: t.end, slot: t.slot, leave })
+            .showReminder({ kind: "activity", style: prefs.reminderPopup, id: t.id, title: t.title, module: t.module, start: t.start, end: t.end, slot: t.slot, leave })
             .catch(() => notify(title, body));
         done.push(...keys);
       }

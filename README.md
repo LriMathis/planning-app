@@ -18,6 +18,7 @@ Linux, Windows et macOS.
 - **Teams** : les derniers messages d'un canal d'équipe (page Teams), avec une notification à chaque nouveau message. Connexion Microsoft dans Paramètres › Teams (voir « Teams » plus bas), lecture seule.
 - **Notifications** : planning modifié (ajout, retrait, horaire), nouvelles propositions, rappel avant chaque activité.
 - **Rappels en popup** (Paramètres › Style du rappel, désactivé par défaut) : une île en haut de l'écran, une carte en haut à droite ou une carte au centre, par-dessus les autres fenêtres, au lieu d'une notification. « Tester » montre un exemple, tout comme `planning-app --preview-reminder island|card|center`, même quand l'app tourne déjà.
+- **Messages Teams en popup** (Paramètres › Teams › Style des notifications, désactivé par défaut) : les mêmes trois styles et la même fenêtre (donc les mêmes règles Hyprland), avec l'auteur, le canal, un aperçu et la couleur de la bannière d'annonce. Plusieurs messages d'un coup tiennent dans un seul popup. Un rappel d'activité affiché reste prioritaire : le message part alors en notification système.
 - **Arrière-plan** : fermer la fenêtre la cache, l'app reste dans la barre système (Ouvrir Epiplan, Actualiser, Quitter) et les notifications et rappels continuent. `--hidden` démarre sans fenêtre, pour le lancement à la connexion.
 - **Recherche** : `Ctrl K` partout, sans tenir compte des accents. `?` affiche tous les raccourcis.
 - Responsive : ordinateur, tablette, téléphone.

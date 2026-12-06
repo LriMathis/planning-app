@@ -6,7 +6,7 @@ import {
     permission,
     type Permission,
 } from "../lib/notify";
-import { DEFAULT_PREFS, isLinux, THEMES, usePrefs } from "../lib/prefs";
+import { DEFAULT_PREFS, isLinux, POPUP_STYLES, THEMES, usePrefs } from "../lib/prefs";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { TeamsSettings } from "../components/TeamsSettings";
 import {
@@ -21,12 +21,6 @@ import {
 
 type Props = { writes: boolean; toast: (text: string) => void };
 
-const POPUPS: { value: "none" | ReminderStyle; label: string }[] = [
-    { value: "none", label: "Notification du système" },
-    { value: "island", label: "Île en haut de l'écran" },
-    { value: "card", label: "Carte en haut à droite" },
-    { value: "center", label: "Carte au centre" },
-];
 
 /** A reminder 5 min ahead, to see the chosen style (id 0: "Voir" only shows the app). */
 function preview(style: ReminderStyle) {
@@ -38,6 +32,7 @@ function preview(style: ReminderStyle) {
         return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}${tz}`;
     };
     return api.showReminder({
+        kind: "activity",
         style,
         id: 0,
         title: "Mid-term ORGANIZED",
@@ -248,7 +243,7 @@ export function Settings({ writes, toast }: Props) {
                         <Select
                             label="Style du rappel"
                             value={prefs.reminderPopup}
-                            options={POPUPS}
+                            options={POPUP_STYLES}
                             onChange={(v) => setPrefs({ reminderPopup: v })}
                         />
                         <Button
