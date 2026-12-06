@@ -87,10 +87,10 @@ function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
           </p>
           {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
           <div
-            className={`relative mt-1 max-w-prose space-y-2 overflow-hidden text-[13px] leading-relaxed text-muted [&_a]:break-words [&_li]:marker:text-faint ${open ? "" : "max-h-28"}`}
+            className={`mt-1 max-w-prose space-y-2 overflow-hidden text-[13px] leading-relaxed text-muted [&_a]:break-words [&_li]:marker:text-faint ${open ? "" : "max-h-28"}`}
+            style={open ? undefined : { maskImage: "linear-gradient(to bottom, black 65%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, black 65%, transparent)" }}
           >
             {renderMarkdown(p.text, openLink)}
-            {!open && <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-card to-transparent" aria-hidden />}
           </div>
           {long && (
           <button
