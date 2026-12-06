@@ -29,6 +29,7 @@ const dayOf = (iso: string) => new Date(iso).toDateString();
 
 const EXTERNAL_ICON = "M13 3h8v8M21 3l-9 9M19 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
 const CHEVRON = "M6 9l6 6 6-6";
+const PHOTO_ICON = "M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 18a4 4 0 1 0 0-8 4 4 0 0 0 0 8z";
 
 function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
   return (
@@ -60,13 +61,20 @@ function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
   return (
     <article className={`relative overflow-hidden rounded-lg transition-colors ${fresh ? "bg-accent/[0.07]" : "hover:bg-line/50"}`}>
       {fresh && <span className="absolute top-4 bottom-4 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
-      {p.bannerTitle && (
-        <div
-          className="flex items-center px-4 py-3 text-[15px] font-semibold text-white"
-          style={{ background: `linear-gradient(135deg, ${bannerColorOf(p.bannerColor)}, color-mix(in srgb, ${bannerColorOf(p.bannerColor)} 70%, black))` }}
-        >
-          {p.bannerTitle}
+      {p.bannerImageUrl ? (
+        <div className="flex h-24 items-center justify-center gap-2 border-b border-line bg-line/40 text-xs text-faint">
+          <Icon d={PHOTO_ICON} className="size-5" />
+          Photo jointe — pas affichable sans l'accord admin
         </div>
+      ) : (
+        p.bannerTitle && (
+          <div
+            className="flex items-center px-4 py-3 text-[15px] font-semibold text-white"
+            style={{ background: `linear-gradient(135deg, ${bannerColorOf(p.bannerColor)}, color-mix(in srgb, ${bannerColorOf(p.bannerColor)} 70%, black))` }}
+          >
+            {p.bannerTitle}
+          </div>
+        )
       )}
       <div className="flex gap-3 px-3 py-3.5">
         <Avatar name={p.author} size={34} ring={false} />

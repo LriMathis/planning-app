@@ -61,6 +61,9 @@ export interface TeamsPost {
   /** An announcement's banner (relay only): a title and Teams' own colour theme name, never a photo. */
   bannerTitle: string | null;
   bannerColor: string | null;
+  /** A real uploaded banner photo's Graph URL, when there is one — not fetchable without the
+   * admin-gated ChannelMessage.Read.All, so the app shows a placeholder instead of the image. */
+  bannerImageUrl: string | null;
 }
 export type ReminderStyle = "island" | "card" | "center";
 

@@ -97,6 +97,10 @@ pub struct Post {
     /// messages themselves.
     pub banner_title: Option<String>,
     pub banner_color: Option<String>,
+    /// A real uploaded banner photo's URL (a Microsoft Graph `hostedContents` link): present only
+    /// when the relay was able to capture it, never fetchable without `ChannelMessage.Read.All`
+    /// (the app shows a placeholder, not the photo, until an admin grants that).
+    pub banner_image_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -461,6 +465,8 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
         banner_title: Option<String>,
         #[serde(default)]
         banner_color: Option<String>,
+        #[serde(default)]
+        image_url: Option<String>,
     }
     let Some(token) = epitech_token else {
         return Err("non connecté à my.epitech.eu".into());
@@ -473,7 +479,7 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
     let items: Vec<RelayPost> = r.json().map_err(|e| format!("relais : {e}"))?;
     let mut out: Vec<Post> = items
         .into_iter()
-        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_markdown(&m.text), created: m.created, url: m.url, replies: None, banner_title: m.banner_title, banner_color: m.banner_color })
+        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_markdown(&m.text), created: m.created, url: m.url, replies: None, banner_title: m.banner_title, banner_color: m.banner_color, banner_image_url: m.image_url })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     Ok(out)
@@ -516,6 +522,8 @@ fn todo_posts() -> Result<Vec<Post>, String> {
         banner_title: Option<String>,
         #[serde(default)]
         banner_color: Option<String>,
+        #[serde(default)]
+        image_url: Option<String>,
     }
     let list_id = ensure_todo_list()?;
     let v = get(&format!("/me/todo/lists/{list_id}/tasks?$top=200&$select=id,body,createdDateTime,status"))?;
@@ -537,7 +545,7 @@ fn todo_posts() -> Result<Vec<Post>, String> {
         .filter(|t| t.get("status").and_then(Value::as_str) != Some("completed"))
         .filter_map(|t| t.pointer("/body/content").and_then(Value::as_str))
         .filter_map(|content| serde_json::from_str::<RelayPost>(content).ok())
-        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_markdown(&m.text), created: m.created, url: m.url, replies: None, banner_title: m.banner_title, banner_color: m.banner_color })
+        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_markdown(&m.text), created: m.created, url: m.url, replies: None, banner_title: m.banner_title, banner_color: m.banner_color, banner_image_url: m.image_url })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     out.truncate(30);
@@ -567,6 +575,7 @@ fn parse_post(m: &Value) -> Option<Post> {
         replies: m.get("replies").and_then(Value::as_array).map(|r| r.len() as u32),
         banner_title: None, // Graph path: fetchable the same way, not wired up yet.
         banner_color: None,
+        banner_image_url: None,
     })
 }
 
