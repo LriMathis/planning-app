@@ -454,6 +454,7 @@ pub fn posts(epitech_token: Option<&str>) -> Result<Vec<Post>, String> {
 /// minus `subject` and `replies`, newest first is not guaranteed so we sort again.
 fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, String> {
     #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
     struct RelayPost {
         id: String,
         author: String,
@@ -511,6 +512,7 @@ fn ensure_todo_list() -> Result<String, String> {
 /// a task marked done by hand in To Do is treated as dismissed and left out of what is shown.
 fn todo_posts() -> Result<Vec<Post>, String> {
     #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
     struct RelayPost {
         id: String,
         author: String,
