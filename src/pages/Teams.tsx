@@ -144,10 +144,7 @@ export function Teams({ version, onSettings }: Props) {
     return (
       <>
         {header}
-        <Empty
-          title={status.signedIn ? "Aucun canal suivi" : "Teams n'est pas connecté"}
-          text="Dans Paramètres › Teams : connecte ton compte Microsoft, puis choisis l'équipe et le canal à suivre (ou configure un relais perso)."
-        />
+        <Empty title="Teams n'est pas connecté" text="Renseigne l'URL de ton relais dans Paramètres › Teams." />
         <div className="mt-4 flex justify-center">{settingsButton}</div>
       </>
     );
