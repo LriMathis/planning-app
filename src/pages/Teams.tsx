@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type TeamsPost, type TeamsStatus } from "../lib/api";
 import { useCached } from "../lib/cache";
-import { Button, Empty, PageHeader, StaleNotice } from "../components/ui";
+import { Avatar, Button, Empty, PageHeader, StaleNotice } from "../components/ui";
 
 type Props = { version: number; onSettings: () => void };
 
 /** When the page was last opened: posts after it are marked "Nouveau". */
 const READ_KEY = "planning.teamsReadAt";
+/** Longer than this, a message starts folded with a "Lire la suite". */
+const FOLD_AT = 360;
 
 export function postDate(iso: string, now = new Date()) {
   const d = new Date(iso);
@@ -17,9 +19,84 @@ export function postDate(iso: string, now = new Date()) {
   return d.toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+/** "Vendredi 4 décembre" for a real UTC instant, in the reader's own timezone. */
+function dayTitle(iso: string) {
+  const s = new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return s.replace(/^./, (c) => c.toUpperCase());
+}
+const dayOf = (iso: string) => new Date(iso).toDateString();
+
+const EXTERNAL_ICON = "M13 3h8v8M21 3l-9 9M19 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
+const CHEVRON = "M6 9l6 6 6-6";
+
+function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
+function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
+  const long = p.text.length > FOLD_AT;
+  const [open, setOpen] = useState(!long);
+
+  return (
+    <article className={`relative flex gap-3 rounded-lg px-3 py-3.5 transition-colors ${fresh ? "bg-accent/[0.07]" : "hover:bg-line/50"}`}>
+      {fresh && <span className="absolute top-4 bottom-4 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
+      <Avatar name={p.author} size={34} ring={false} />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[13px] font-semibold text-fg">{p.author}</span>
+          <span className="text-xs text-faint">{postDate(p.created)}</span>
+          {fresh && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-accent">
+              <span className="size-1.5 rounded-full bg-current" />
+              Nouveau
+            </span>
+          )}
+        </p>
+        {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
+        <p className={`mt-1 max-w-prose text-[13px] leading-relaxed whitespace-pre-line text-muted ${open ? "" : "line-clamp-6"}`}>
+          {p.text}
+        </p>
+        {long && (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+          >
+            {open ? "Replier" : "Lire la suite"}
+            <Icon d={CHEVRON} className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+        )}
+        {(p.replies || p.url) && (
+          <div className="mt-2.5 flex items-center gap-4 text-xs text-faint">
+            {p.replies ? (
+              <span>
+                {p.replies} réponse{p.replies > 1 ? "s" : ""}
+              </span>
+            ) : null}
+            {p.url && (
+              <button
+                type="button"
+                onClick={() => api.openMicrosoftUrl(p.url!)}
+                className="inline-flex items-center gap-1 font-medium text-muted hover:text-fg hover:underline"
+              >
+                <Icon d={EXTERNAL_ICON} className="size-3.5" />
+                Ouvrir dans Teams
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function Teams({ version, onSettings }: Props) {
   const [status, setStatus] = useState<TeamsStatus | null>(null);
-  const [readAt] = useState(() => localStorage.getItem(READ_KEY) ?? "");
+  const [readAt, setReadAt] = useState(() => localStorage.getItem(READ_KEY) ?? "");
   // The relay (mail, Cloudflare…) needs no Microsoft sign-in at all: only my.epitech.eu's own
   // token, which Epiplan already has. To Do and direct Graph reading do need a Microsoft account.
   const ready = Boolean(status?.relayConfigured || (status?.signedIn && (status.channel || status.useTodo)));
@@ -32,16 +109,34 @@ export function Teams({ version, onSettings }: Props) {
   useEffect(() => {
     api.teamsStatus().then(setStatus).catch(() => setStatus(null));
   }, [version]);
-  // Seen once the page shows them.
+
+  const unread = useMemo(() => (posts ?? []).filter((p) => readAt !== "" && p.created > readAt).length, [posts, readAt]);
+  // Seen once the page shows them: a tick later, so the "Nouveau" markers still flash on open.
   useEffect(() => {
-    if (posts?.length) localStorage.setItem(READ_KEY, posts[0].created);
+    if (!posts?.length) return;
+    const id = window.setTimeout(() => {
+      localStorage.setItem(READ_KEY, posts[0].created);
+      setReadAt(posts[0].created);
+    }, 2500);
+    return () => window.clearTimeout(id);
   }, [posts]);
 
+  const settingsButton = (
+    <Button variant="outline" onClick={onSettings} title="Paramètres Teams">
+      Paramètres
+    </Button>
+  );
   const header = (
     <PageHeader
       title="Teams"
-      sub={status?.team && status.channel ? `${status.team.name} › ${status.channel.name}` : undefined}
-    />
+      sub={
+        status?.team && status.channel
+          ? `${status.team.name} › ${status.channel.name}${unread > 0 ? ` · ${unread} nouveau${unread > 1 ? "x" : ""}` : ""}`
+          : undefined
+      }
+    >
+      {ready && settingsButton}
+    </PageHeader>
   );
 
   if (!status) return <>{header}<Empty title="Chargement…" /></>;
@@ -51,48 +146,41 @@ export function Teams({ version, onSettings }: Props) {
         {header}
         <Empty
           title={status.signedIn ? "Aucun canal suivi" : "Teams n'est pas connecté"}
-          text="Dans Paramètres › Teams : connecte ton compte Microsoft, puis choisis l'équipe et le canal à suivre."
+          text="Dans Paramètres › Teams : connecte ton compte Microsoft, puis choisis l'équipe et le canal à suivre (ou configure un relais perso)."
         />
-        <div className="mt-4 flex justify-center">
-          <Button variant="outline" onClick={onSettings}>
-            Ouvrir Paramètres
-          </Button>
-        </div>
+        <div className="mt-4 flex justify-center">{settingsButton}</div>
       </>
     );
   if (error && !posts) return <>{header}<Empty title="Les messages n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} /></>;
   if (!posts) return <>{header}<Empty title="Chargement des messages…" /></>;
+
+  // Day-grouped, newest day first, posts within a day in their given (newest-first) order.
+  const byDay: { day: string; title: string; posts: TeamsPost[] }[] = [];
+  for (const p of posts) {
+    const day = dayOf(p.created);
+    const group = byDay.at(-1);
+    if (group?.day === day) group.posts.push(p);
+    else byDay.push({ day, title: dayTitle(p.created), posts: [p] });
+  }
 
   return (
     <div>
       {header}
       <StaleNotice error={error} savedAt={savedAt} />
       {posts.length === 0 ? (
-        <Empty title="Aucun message dans ce canal" />
+        <Empty title="Aucun message dans ce canal" text="Les nouveaux messages du canal suivi apparaîtront ici." />
       ) : (
-        <div className="divide-y divide-line border-y border-line">
-          {posts.map((p) => {
-            const fresh = readAt !== "" && p.created > readAt;
-            return (
-              <article key={p.id} className={`py-4 ${fresh ? "-mx-2 rounded-md bg-accent/[0.07] px-2" : ""}`}>
-                <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                  <span className="font-medium text-fg">{p.author}</span>
-                  <span className="text-faint">{postDate(p.created)}</span>
-                  {fresh && <span className="text-xs font-medium text-accent">Nouveau</span>}
-                </p>
-                {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
-                <p className="mt-1 max-w-prose text-[13px] leading-relaxed whitespace-pre-line text-muted">{p.text}</p>
-                <div className="mt-2 flex items-center gap-3 text-xs text-faint">
-                  {p.replies ? <span>{p.replies} réponse{p.replies > 1 ? "s" : ""}</span> : null}
-                  {p.url && (
-                    <button type="button" onClick={() => api.openMicrosoftUrl(p.url!)} className="hover:text-fg hover:underline">
-                      Ouvrir dans Teams
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+        <div className="space-y-6">
+          {byDay.map(({ day, title, posts: dayPosts }) => (
+            <section key={day}>
+              <h2 className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-faint uppercase">{title}</h2>
+              <div className="divide-y divide-line rounded-lg border border-line bg-card/50">
+                {dayPosts.map((p) => (
+                  <Post key={p.id} p={p} fresh={readAt !== "" && p.created > readAt} />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </div>
