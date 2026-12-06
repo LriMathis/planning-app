@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type TeamsPost, type TeamsStatus } from "../lib/api";
 import { useCached } from "../lib/cache";
-import { renderMarkdown, stripMarkdown } from "../lib/markdown";
+import { renderMarkdown } from "../lib/markdown";
 import { Avatar, Button, Empty, PageHeader, StaleNotice } from "../components/ui";
 
 type Props = { version: number; onSettings: () => void };
@@ -91,8 +91,11 @@ function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
             )}
           </p>
           {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
-          <div className="mt-1 max-w-prose space-y-2 text-[13px] leading-relaxed text-muted [&_a]:break-words [&_li]:marker:text-faint">
-            {open ? renderMarkdown(p.text, openLink) : <p>{stripMarkdown(p.text).slice(0, FOLD_AT)}…</p>}
+          <div
+            className={`relative mt-1 max-w-prose space-y-2 overflow-hidden text-[13px] leading-relaxed text-muted [&_a]:break-words [&_li]:marker:text-faint ${open ? "" : "max-h-28"}`}
+          >
+            {renderMarkdown(p.text, openLink)}
+            {!open && <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-card to-transparent" aria-hidden />}
           </div>
           {long && (
           <button
