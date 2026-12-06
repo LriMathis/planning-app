@@ -135,6 +135,47 @@ pub fn preview_from_args(app: &AppHandle, args: &[String]) {
     let _ = show(app, &app.state::<Current>(), sample);
 }
 
+/// `planning-app --preview-teams island|card|center [n]`: same idea as `--preview-reminder`, for
+/// the Teams popup (n defaults to 1; pass e.g. 3 to see the grouped layout).
+pub fn preview_teams_from_args(app: &AppHandle, args: &[String]) {
+    let Some(i) = args.iter().position(|a| a == "--preview-teams") else { return };
+    let style = args.get(i + 1).cloned().unwrap_or_else(|| "card".into());
+    let n: usize = args.get(i + 2).and_then(|a| a.parse().ok()).unwrap_or(1);
+    let ago = |min: i64| (chrono::Local::now() - chrono::Duration::minutes(min)).format("%Y-%m-%dT%H:%M%:z").to_string();
+    let all = [
+        TeamsMessage {
+            id: "sample-1".into(),
+            author: "Jordan De gruttola".into(),
+            channel: "Général".into(),
+            preview: "Le BDE d'EPITECH Mulhouse vous donne rendez-vous jeudi à 18h au foyer pour la soirée de Noël : raclette, blind test et Secret Santa. Pensez à vous inscrire avant mardi !".into(),
+            created: ago(0),
+            banner_title: Some("Soirée de Noël du BDE".into()),
+            banner_color: Some("mulberryRed".into()),
+        },
+        TeamsMessage {
+            id: "sample-2".into(),
+            author: "Sofiane Benali".into(),
+            channel: "Général".into(),
+            preview: "La salle 2.04 est fermée demain matin, les suivis passent en 1.12.".into(),
+            created: ago(2),
+            banner_title: None,
+            banner_color: None,
+        },
+        TeamsMessage {
+            id: "sample-3".into(),
+            author: "Camille Hertz".into(),
+            channel: "Vie étudiante".into(),
+            preview: "Les casiers du 2e étage seront vidés vendredi, pensez à récupérer vos affaires.".into(),
+            created: ago(4),
+            banner_title: None,
+            banner_color: None,
+        },
+    ];
+    let messages = all.into_iter().take(n.max(1)).collect();
+    let sample = Popup { style, content: Content::Teams { messages } };
+    let _ = show(app, &app.state::<Current>(), sample);
+}
+
 fn show(app: &AppHandle, current: &Current, popup: Popup) -> Result<(), String> {
     // An activity reminder on screen stays: Teams messages then go to a system notification.
     let teams = matches!(popup.content, Content::Teams { .. });

@@ -392,6 +392,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|a| a == "--preview-reminder") {
                 reminder::preview_from_args(app, &args);
+            } else if args.iter().any(|a| a == "--preview-teams") {
+                reminder::preview_teams_from_args(app, &args);
             } else if !args.iter().any(|a| a == HIDDEN_FLAG) {
                 show_main(app);
             }
@@ -452,10 +454,11 @@ fn main() {
         .setup(|app| {
             build_tray(app.handle())?;
             let args: Vec<String> = std::env::args().collect();
-            if !args.iter().any(|a| a == HIDDEN_FLAG || a == "--preview-reminder") {
+            if !args.iter().any(|a| a == HIDDEN_FLAG || a == "--preview-reminder" || a == "--preview-teams") {
                 show_main(app.handle());
             }
             reminder::preview_from_args(app.handle(), &args);
+            reminder::preview_teams_from_args(app.handle(), &args);
             Ok(())
         })
         // Closing the window hides it: the webview (and its watcher) keeps running. "Quitter" in the tray quits.
