@@ -49,6 +49,7 @@ function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-[13px] font-semibold text-fg">{p.author}</span>
           <span className="text-xs text-faint">{postDate(p.created)}</span>
+          {p.channel && <span className="rounded-full border border-line px-1.5 py-0.5 text-[11px] text-faint">{p.channel}</span>}
           {fresh && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-accent">
               <span className="size-1.5 rounded-full bg-current" />

@@ -51,6 +51,8 @@ export type AutoPick = { state: "picked"; team: Named; channel: Named } | { stat
 export interface TeamsPost {
   id: string;
   author: string;
+  /** Which followed channel this came from, when more than one is configured (relay only). */
+  channel: string | null;
   subject: string | null;
   text: string;
   created: string;

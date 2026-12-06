@@ -83,6 +83,8 @@ pub struct Status {
 pub struct Post {
     pub id: String,
     pub author: String,
+    /// Which followed channel this came from, when more than one is configured (relay only).
+    pub channel: Option<String>,
     pub subject: Option<String>,
     /// Plain text (Teams sends HTML).
     pub text: String,
@@ -445,6 +447,7 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
     struct RelayPost {
         id: String,
         author: String,
+        channel: Option<String>,
         text: String,
         created: String,
         url: Option<String>,
@@ -460,7 +463,7 @@ fn relay_posts(url: &str, epitech_token: Option<&str>) -> Result<Vec<Post>, Stri
     let items: Vec<RelayPost> = r.json().map_err(|e| format!("relais : {e}"))?;
     let mut out: Vec<Post> = items
         .into_iter()
-        .map(|m| Post { id: m.id, author: m.author, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
+        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     Ok(out)
@@ -495,6 +498,7 @@ fn todo_posts() -> Result<Vec<Post>, String> {
     struct RelayPost {
         id: String,
         author: String,
+        channel: Option<String>,
         text: String,
         created: String,
         url: Option<String>,
@@ -519,7 +523,7 @@ fn todo_posts() -> Result<Vec<Post>, String> {
         .filter(|t| t.get("status").and_then(Value::as_str) != Some("completed"))
         .filter_map(|t| t.pointer("/body/content").and_then(Value::as_str))
         .filter_map(|content| serde_json::from_str::<RelayPost>(content).ok())
-        .map(|m| Post { id: m.id, author: m.author, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
+        .map(|m| Post { id: m.id, author: m.author, channel: m.channel, subject: None, text: html_to_text(&m.text), created: m.created, url: m.url, replies: None })
         .collect();
     out.sort_by(|a, b| b.created.cmp(&a.created));
     out.truncate(30);
@@ -541,6 +545,7 @@ fn parse_post(m: &Value) -> Option<Post> {
     Some(Post {
         id: m.get("id")?.as_str()?.into(),
         author,
+        channel: None, // Graph always reads the one followed channel: no need to label it.
         subject: m.get("subject").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(String::from),
         text: if html { html_to_text(body) } else { body.trim().to_string() },
         created: m.get("createdDateTime")?.as_str()?.into(),
