@@ -395,7 +395,9 @@ pub(crate) fn run_clone(url: &str, dest: &Path, timeout: Duration) -> Result<(),
 /// git's message, with a recognisable start for the usual failures (translated by the UI).
 fn clone_error(stderr: &str) -> String {
     let e = stderr.trim();
-    let kind = if e.contains("Permission denied (publickey") || e.contains("Could not read from remote repository") {
+    let kind = if ["Could not resolve hostname", "Network is unreachable", "Connection timed out", "Connection refused"].iter().any(|n| e.contains(n)) {
+        "Network unreachable"
+    } else if e.contains("Permission denied (publickey") {
         "SSH authentication failed"
     } else if e.contains("Host key verification failed") {
         "SSH host key unknown"

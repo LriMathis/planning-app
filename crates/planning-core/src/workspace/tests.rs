@@ -294,6 +294,7 @@ fn a_failed_clone_leaves_nothing_and_says_why() {
     assert!(!dest.exists());
     assert_eq!(clone_error("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository."), "SSH authentication failed: git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.");
     assert!(clone_error("Host key verification failed.").starts_with("SSH host key unknown"));
+    assert!(clone_error("ssh: Could not resolve hostname github.com\nfatal: Could not read from remote repository.").starts_with("Network unreachable"));
 }
 
 #[test]
