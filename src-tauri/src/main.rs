@@ -8,6 +8,7 @@ mod autostart;
 mod mouli;
 mod reminder;
 mod teams;
+mod workspace;
 
 use std::collections::HashMap;
 use std::io::IsTerminal;
@@ -482,6 +483,14 @@ fn main() {
             mouli::project_detail,
             mouli::project_file,
             mouli::open_project_file,
+            workspace::workspace_config,
+            workspace::set_workspace_config,
+            workspace::workspace_overview,
+            workspace::check_archives,
+            workspace::archive_project,
+            workspace::clone_project,
+            workspace::project_git,
+            workspace::open_repo,
         ])
         .setup(|app| {
             build_tray(app.handle())?;
