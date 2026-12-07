@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { cached, peekCached } from "./cache";
-import { addDays, hm, longDay, ymd } from "./format";
+import { addDays, dayKey, hm, longDay, ymd } from "./format";
 import { notify } from "./notify";
 import { teamsReady, toMessage } from "./teams";
 import type { Prefs } from "./prefs";
@@ -14,6 +14,25 @@ import type { EventDetail, EventView, SlotView, WeekItem } from "./types";
 const upcomingKey = (today: Date) => `upcoming:${ymd(today)}`;
 
 type Snap = Record<string, { title: string; start: string; end: string }>;
+
+/**
+ * My registered activities in the watched window [from, to) (YYYY-MM-DD, `to` excluded, like
+ * `api.week`). The window slides every day: without its bounds, an activity I have been
+ * registered to for weeks looks "added" the day it enters the window.
+ */
+export type Snapshot = { from: string; to: string; events: Snap };
+
+/**
+ * The stored snapshot. Up to 0.2.4 it was the bare activity map, without the window: its end is
+ * unknown (""), so no addition is announced against it, rather than everything of the new days.
+ */
+export function readSnapshot(raw: unknown): Snapshot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const s = raw as Partial<Snapshot>;
+  if (typeof s.to === "string" && typeof s.from === "string" && s.events && typeof s.events === "object")
+    return { from: s.from, to: s.to, events: s.events };
+  return { from: "", to: "", events: raw as Snap };
+}
 
 const KEYS = {
   snap: "planning.snapshot",
@@ -45,17 +64,23 @@ function write(key: string, value: unknown) {
 
 const when = (ev: { start: string; end: string }) => `${longDay(ev.start)}, ${hm(ev.start)}–${hm(ev.end)}`;
 
-/** What changed between two snapshots of registered activities, as notification texts. */
-export function diffPlanning(before: Snap, after: Snap): { title: string; body: string }[] {
+/**
+ * What changed between two snapshots of registered activities, as notification texts. Only
+ * the days both windows cover are compared: an activity only counts as added if the old window
+ * could have seen it, and as removed if the new one should still see it.
+ */
+export function diffPlanning(before: Snapshot, after: Snapshot): { title: string; body: string }[] {
   const out: { title: string; body: string }[] = [];
-  for (const [id, ev] of Object.entries(after)) {
-    const old = before[id];
-    if (!old) out.push({ title: "Ajouté à ton planning", body: `${ev.title}\n${when(ev)}` });
-    else if (old.start !== ev.start || old.end !== ev.end)
+  const inside = (ev: { start: string }, w: Snapshot) => dayKey(ev.start) >= w.from && dayKey(ev.start) < w.to;
+  for (const [id, ev] of Object.entries(after.events)) {
+    const old = before.events[id];
+    if (!old) {
+      if (inside(ev, before)) out.push({ title: "Ajouté à ton planning", body: `${ev.title}\n${when(ev)}` });
+    } else if (old.start !== ev.start || old.end !== ev.end)
       out.push({ title: "Horaire modifié", body: `${ev.title}\nMaintenant : ${when(ev)}` });
   }
-  for (const [id, ev] of Object.entries(before)) {
-    if (!after[id] && Date.parse(ev.end) > Date.now())
+  for (const [id, ev] of Object.entries(before.events)) {
+    if (!after.events[id] && inside(ev, after) && Date.parse(ev.end) > Date.now())
       out.push({ title: "Retiré de ton planning", body: `${ev.title}\nÉtait prévu ${when(ev)}` });
   }
   return out;
@@ -151,8 +176,9 @@ export function useWatcher({ prefs, version, toast }: Options) {
         );
         if (cancelled) return;
         mineRef.current = mine.map((e, i) => target(e, slots[i])).filter((t): t is Target => t !== null);
-        const snap: Snap = Object.fromEntries(mine.map((e) => [e.id, { title: e.title, start: e.start, end: e.end }]));
-        const before = read<Snap | null>(KEYS.snap, null);
+        const events: Snap = Object.fromEntries(mine.map((e) => [e.id, { title: e.title, start: e.start, end: e.end }]));
+        const snap: Snapshot = { from, to, events };
+        const before = readSnapshot(read<unknown>(KEYS.snap, null));
         if (before && prefs.notifyChanges) diffPlanning(before, snap).forEach((c) => announce(c.title, c.body));
         write(KEYS.snap, snap);
 
