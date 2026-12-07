@@ -1,6 +1,18 @@
 # Journal des versions
 
-## Prochaine version
+## 0.2.4 — 2026-12-07
+
+- **Teams** : nouvelle page avec les derniers messages des canaux suivis (Général et Vie étudiante), groupés par jour, avec l'auteur, la provenance, les bannières d'annonce (titre et couleur) et le texte en Markdown, replié avec un fondu. Badge des messages non lus. Une notification à chaque nouveau message.
+- Teams sans accord de l'admin : lecture par un relais perso (Power Automate + Worker, qui vérifie la session my.epitech.eu avant de répondre) ou par Microsoft To Do, sans connexion Microsoft dans l'app. La connexion directe (Microsoft Graph) reste prête pour quand l'admin aura validé l'app.
+- **Rappels en popup** (Paramètres › Style du rappel) : une île en haut de l'écran, une carte en haut à droite ou une carte au centre, au lieu d'une notification. Aux couleurs du thème de l'app ; l'île se replie en pastille jusqu'au début de l'activité. `planning-app --preview-reminder island|card|center` montre un exemple.
+- **Messages Teams en popup** (Paramètres › Teams) : les mêmes trois styles, plusieurs messages d'un coup dans un seul popup. Un rappel d'activité affiché reste prioritaire. `planning-app --preview-teams <style> [n]` pour essayer.
+- **Arrière-plan** : fermer la fenêtre la cache, l'app reste dans la barre système (Ouvrir, Actualiser, Quitter) et les rappels continuent. `--hidden` démarre sans fenêtre ; lancement à la connexion dans Paramètres › Démarrage. Lancée depuis un terminal, la fermeture quitte l'app.
+- Hors Hyprland, sur Wayland (GNOME, KDE), l'app passe par XWayland seulement si des popups sont activés, pour pouvoir les placer.
+- Semaine : pour une activité à créneaux où tu es inscrit, seul ton créneau est affiché ; les activités des autres gardent leurs horaires.
+- Alerte quand une autre séance de la même activité est déjà réservée cette semaine.
+- L'app s'appelle Epiplan. Script d'installation Linux partagé (`install-linux.sh`) qui compile l'app et crée l'entrée de menu.
+
+## 0.2.3 — 2026-11-01
 
 - Nouvelle apparence « calendrier pro » : la grille Semaine et une vraie vue Mois sont dessinées par SVAR React Calendar (MIT). Blocs arrondis teintés de la couleur du module avec une barre à gauche, propositions en pointillés, ligne « maintenant » rouge, colonne du jour teintée.
 - Vue Mois : le mois entier (6 semaines) d'un coup, l'heure de début devant chaque activité, un clic sur un numéro de jour ouvre sa semaine. `←` / `→` passent de mois en mois.
@@ -9,9 +21,6 @@
 - Emploi du temps des personnes suivies : dans Règles, « Emplois du temps visibles » permet de cocher qui ; dans Semaine, « Planning de … » affiche ses activités (semaine, 2 semaines ou mois), avec « avec toi » sur celles que vous partagez. L'intranet refuse le planning d'un autre étudiant et les inscrits des autres cursus (403) : il est reconstitué à partir des listes d'inscrits de ton cursus et semestre. Comme les listes d'inscrits, il reste dans l'app : jamais enregistré, ni écrit dans rules.md, ni envoyé à l'agent.
 - Promotions suivies : dans Règles, ajoute une promotion (« 2029 », ou « MSC:2027 » pour un autre cursus) ; dans Semaine, « Promotion 2029 » affiche toutes les activités des modules de cette promotion (filtre `promotions` de l'intranet), avec « avec toi » sur celles que tu partages. Qui y est inscrit n'est pas lisible hors de ton cursus (403).
 - Test de contraste : tous les thèmes sont vérifiés automatiquement (texte à 4,5:1 minimum sur chaque fond).
-
-## 0.2.3 — 2026-11-01
-
 - Chaque personne suivie a sa propre couleur, la même partout (grille, listes, fiche, Règles).
 - Grille : les blocs assez hauts affichent les prénoms (« Prénom, Prénom et Prénom »), les petits gardent les pastilles.
 - Fiche d'activité : « Personnes que tu suis » en grandes cartes avec leur heure de passage, puis « Autres inscrits ». Bouton « Suivre » / « Ne plus suivre » sur chaque nom.
