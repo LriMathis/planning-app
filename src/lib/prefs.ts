@@ -18,6 +18,15 @@ export type ThemeId =
   | "kanagawa"
   | "monokai";
 export type StartPage = "inbox" | "week";
+export type PopupStyle = "none" | "island" | "card" | "center";
+
+/** The choices of Paramètres › Rappels and › Teams. */
+export const POPUP_STYLES: { value: PopupStyle; label: string }[] = [
+  { value: "none", label: "Notification du système" },
+  { value: "island", label: "Île en haut de l'écran" },
+  { value: "card", label: "Carte en haut à droite" },
+  { value: "center", label: "Carte au centre" },
+];
 
 export interface Prefs {
   theme: ThemeId;
@@ -29,7 +38,11 @@ export interface Prefs {
   reminderMinutes: number; // 0 = no reminder
   leaveReminder: boolean; // 5 min before my slot / the activity
   /** Reminders as a popup window instead of a system notification ("none": notification). */
-  reminderPopup: "none" | "island" | "card" | "center";
+  reminderPopup: PopupStyle;
+  /** New posts in the followed Teams channel. */
+  notifyTeams: boolean;
+  /** New Teams posts as a popup window, like reminders ("none": system notification). */
+  teamsPopupStyle: PopupStyle;
   hourStart: number;
   hourEnd: number;
 }
@@ -46,6 +59,8 @@ export const DEFAULT_PREFS: Prefs = {
   reminderMinutes: 30,
   leaveReminder: true,
   reminderPopup: "none",
+  notifyTeams: true,
+  teamsPopupStyle: "none",
   hourStart: 8,
   hourEnd: 19,
 };

@@ -285,6 +285,13 @@ impl Client {
         Ok(())
     }
 
+    /// The bearer token this app currently uses against my.epitech.eu, if signed in. Meant only to
+    /// let a server the user runs themselves (their own Teams relay) check with my.epitech.eu's own
+    /// `/auth/verify` that the caller is a signed-in Epitech student, before handing out anything.
+    pub fn access_token(&self) -> Option<String> {
+        self.tokens().access_token
+    }
+
     /// Who am I (cached): login, cursus, semester, school year...
     pub fn profile(&self) -> Result<Value, String> {
         if let Some(p) = lock(&self.profile).as_ref() {
@@ -324,7 +331,7 @@ fn python_for(script: &Path) -> PathBuf {
 
 /// Writes a secret file readable by the user only (0600 on Unix).
 /// On Windows the file inherits the ACL of the user's profile folder, which is already private.
-fn write_private(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write_private(path: &Path, text: &str) -> Result<(), String> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]

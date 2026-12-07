@@ -14,6 +14,7 @@ import { Inbox } from "./pages/Inbox";
 import { Modules } from "./pages/Modules";
 import { Rules as RulesPage } from "./pages/Rules";
 import { Settings } from "./pages/Settings";
+import { Teams } from "./pages/Teams";
 import { Week } from "./pages/Week";
 
 const typing = (e: KeyboardEvent) =>
@@ -138,8 +139,14 @@ export default function App() {
 
   // Popups on or off, also known to Rust at the next launch (XWayland on GNOME/KDE, reminder.rs).
   useEffect(() => {
-    api.setPopupsEnabled(prefs.reminderPopup !== "none").catch(() => undefined);
-  }, [prefs.reminderPopup]);
+    api.setPopupsEnabled(prefs.reminderPopup !== "none" || prefs.teamsPopupStyle !== "none").catch(() => undefined);
+  }, [prefs.reminderPopup, prefs.teamsPopupStyle]);
+
+  // "Ouvrir dans Epiplan" in a Teams popup.
+  useEffect(() => {
+    const unlisten = listen("open-teams", () => setPage("teams")).catch(() => undefined);
+    return () => void unlisten.then((stop) => stop?.());
+  }, []);
 
   // "Actualiser" in the tray menu.
   useEffect(() => {
@@ -259,6 +266,7 @@ export default function App() {
                   <Inbox writes={writes} version={version} notify={notify} onOpen={openEvent} onChanged={refresh} upcoming={upcoming} />
                 )}
                 {page === "modules" && <Modules settings={rules} version={version} />}
+                {page === "teams" && <Teams version={version} onSettings={() => setPage("settings")} />}
                 {page === "rules" && (
                   <RulesPage
                     settings={rules}

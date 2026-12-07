@@ -394,6 +394,33 @@ html[data-popup="true"] body {
 .popup-in {
   animation: popup-in 180ms ease-out;
 }
+/* Teams popups: the island widens from the top, the card slides in from the right edge,
+   and the pill's avatar pings a few times. */
+@keyframes popup-island {
+  from { opacity: 0; transform: translateY(-10px) scaleX(0.82) scaleY(0.7); }
+}
+.popup-island {
+  animation: popup-island 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  transform-origin: top center;
+}
+@keyframes popup-slide {
+  from { opacity: 0; transform: translateX(28px); }
+}
+.popup-slide {
+  animation: popup-slide 220ms ease-out;
+}
+@keyframes popup-ping {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent); }
+  to { box-shadow: 0 0 0 8px transparent; }
+}
+.popup-ping {
+  animation: popup-ping 1.6s ease-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup-in, .popup-island, .popup-slide, .popup-ping {
+    animation: none;
+  }
+}
 @keyframes popup-countdown {
   from { width: 100%; }
   to { width: 0%; }

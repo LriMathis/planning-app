@@ -13,8 +13,9 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 
 const translated = (r: ActionResult): ActionResult => (r.error ? { ...r, error: frenchError(r.error) } : r);
 
-/** A reminder popup (src-tauri/src/reminder.rs). `id` 0: the settings' preview. */
+/** An activity reminder popup (src-tauri/src/reminder.rs). `id` 0: the settings' preview. */
 export interface Reminder {
+  kind: "activity";
   style: ReminderStyle;
   id: number;
   title: string;
@@ -25,6 +26,67 @@ export interface Reminder {
   leave: boolean;
   /** The app's theme: the popup draws itself with it. */
   theme?: string;
+}
+/** A new post, as the Teams popup shows it. */
+export interface TeamsMessage {
+  id: string;
+  author: string;
+  channel: string;
+  /** Plain text, already shortened. */
+  preview: string;
+  created: string;
+  bannerTitle: string | null;
+  bannerColor: string | null;
+}
+/** New posts of the followed channel(s) in the same popup window, newest first. */
+export interface TeamsAlert {
+  kind: "teams";
+  style: ReminderStyle;
+  messages: TeamsMessage[];
+  /** The app's theme: the popup draws itself with it. */
+  theme?: string;
+}
+export type Popup = Reminder | TeamsAlert;
+export interface Named {
+  id: string;
+  name: string;
+}
+export interface TeamsStatus {
+  clientId: string;
+  tenantId: string;
+  signedIn: boolean;
+  account: string | null;
+  team: Named | null;
+  channel: Named | null;
+  relayConfigured: boolean;
+  useTodo: boolean;
+}
+export interface DeviceCode {
+  userCode: string;
+  verificationUri: string;
+  deviceCode: string;
+  interval: number;
+  expiresIn: number;
+}
+export type LoginPoll = { state: "pending" } | { state: "done"; account: string | null } | { state: "failed"; error: string };
+export type AutoPick = { state: "picked"; team: Named; channel: Named } | { state: "choose"; teams: Named[] };
+/** A post of the followed Teams channel, its text as a small Markdown subset (see lib/markdown). */
+export interface TeamsPost {
+  id: string;
+  author: string;
+  /** Which followed channel this came from, when more than one is configured (relay only). */
+  channel: string | null;
+  subject: string | null;
+  text: string;
+  created: string;
+  url: string | null;
+  replies: number | null;
+  /** An announcement's banner (relay only): a title and Teams' own colour theme name, never a photo. */
+  bannerTitle: string | null;
+  bannerColor: string | null;
+  /** A real uploaded banner photo's Graph URL, when there is one — not fetchable without the
+   * admin-gated ChannelMessage.Read.All, so the app shows a placeholder instead of the image. */
+  bannerImageUrl: string | null;
 }
 export type ReminderStyle = "island" | "card" | "center";
 
@@ -53,12 +115,29 @@ export const api = {
   followedIn: (ids: number[]) => invoke<Record<string, string[]>>("followed_in", { ids }),
   /** Drops the backend's short read cache (before a refresh). */
   clearCache: () => invoke<void>("clear_cache"),
-  showReminder: (reminder: Reminder) => invoke<void>("show_reminder", { reminder }),
-  reminderData: () => invoke<Reminder | null>("reminder_data"),
+  showReminder: (reminder: Popup) => invoke<void>("show_reminder", { reminder }),
+  reminderData: () => invoke<Popup | null>("reminder_data"),
   closeReminder: () => invoke<void>("close_reminder"),
   openFromReminder: (id: number) => invoke<void>("open_from_reminder", { id }),
   foldReminder: (folded: boolean) => invoke<void>("fold_reminder", { folded }),
   setPopupsEnabled: (enabled: boolean) => invoke<void>("set_popups_enabled", { enabled }),
+  /** Closes the popup only when it shows Teams messages (the Teams page was opened). */
+  closeTeamsPopup: () => invoke<void>("close_teams_popup"),
+  openTeamsFromPopup: () => invoke<void>("open_teams_from_popup"),
+  teamsStatus: () => invoke<TeamsStatus>("teams_status"),
+  teamsSetApp: (clientId: string, tenantId: string) => invoke<void>("teams_set_app", { clientId, tenantId }),
+  teamsLoginStart: () => invoke<DeviceCode>("teams_login_start"),
+  teamsLoginPoll: (deviceCode: string) => invoke<LoginPoll>("teams_login_poll", { deviceCode }),
+  teamsLogout: () => invoke<void>("teams_logout"),
+  teamsTeams: () => invoke<Named[]>("teams_teams"),
+  teamsChannels: (teamId: string) => invoke<Named[]>("teams_channels", { teamId }),
+  teamsSelect: (team: Named | null, channel: Named | null) => invoke<void>("teams_select", { team, channel }),
+  teamsSetRelay: (relayUrl: string | null) => invoke<void>("teams_set_relay", { relayUrl }),
+  teamsSetTodo: (enabled: boolean) => invoke<void>("teams_set_todo", { enabled }),
+  teamsPosts: () => invoke<TeamsPost[]>("teams_posts"),
+  teamsAuto: () => invoke<AutoPick>("teams_auto"),
+  teamsPrimaryChannel: (teamId: string) => invoke<Named>("teams_primary_channel", { teamId }),
+  openMicrosoftUrl: (url: string) => invoke<void>("open_microsoft_url", { url }),
   autostartState: () => invoke<{ supported: boolean; enabled: boolean; hyprland: boolean }>("autostart_state"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
 };

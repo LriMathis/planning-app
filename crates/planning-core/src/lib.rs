@@ -8,3 +8,4 @@ pub mod parallel;
 pub mod planning;
 pub mod rules;
 pub mod settings;
+pub mod teams;

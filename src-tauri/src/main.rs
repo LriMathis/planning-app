@@ -6,6 +6,7 @@
 
 mod autostart;
 mod reminder;
+mod teams;
 
 use std::collections::HashMap;
 use std::io::IsTerminal;
@@ -397,6 +398,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|a| a == "--preview-reminder") {
                 reminder::preview_from_args(app, &args);
+            } else if args.iter().any(|a| a == "--preview-teams") {
+                reminder::preview_teams_from_args(app, &args);
             } else if !args.iter().any(|a| a == HIDDEN_FLAG) {
                 show_main(app);
             }
@@ -437,16 +440,33 @@ fn main() {
             reminder::open_from_reminder,
             reminder::set_popups_enabled,
             reminder::fold_reminder,
+            reminder::close_teams_popup,
+            reminder::open_teams_from_popup,
             autostart::autostart_state,
             autostart::set_autostart,
+            teams::teams_status,
+            teams::teams_set_app,
+            teams::teams_login_start,
+            teams::teams_login_poll,
+            teams::teams_logout,
+            teams::teams_teams,
+            teams::teams_channels,
+            teams::teams_select,
+            teams::teams_set_relay,
+            teams::teams_set_todo,
+            teams::teams_posts,
+            teams::teams_auto,
+            teams::teams_primary_channel,
+            teams::open_microsoft_url,
         ])
         .setup(|app| {
             build_tray(app.handle())?;
             let args: Vec<String> = std::env::args().collect();
-            if !args.iter().any(|a| a == HIDDEN_FLAG || a == "--preview-reminder") {
+            if !args.iter().any(|a| a == HIDDEN_FLAG || a == "--preview-reminder" || a == "--preview-teams") {
                 show_main(app.handle());
             }
             reminder::preview_from_args(app.handle(), &args);
+            reminder::preview_teams_from_args(app.handle(), &args);
             Ok(())
         })
         // Normally closing the window hides it: the webview (and its watcher) keeps running.
