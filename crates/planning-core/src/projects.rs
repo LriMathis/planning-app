@@ -3,14 +3,18 @@
 //!
 //! Privacy: the project list only carries my own group, and only its size is kept. The project
 //! page (`/units/instances/projects/{id}`) lists every group of the project: only the description
-//! and the slug are read from it.
+//! and the slug are read from it. From my group (`registrations/me`) only `repoLink` is read; the
+//! repository name may hold the login of whoever created it, so the UI never saves it to disk.
 
+use chrono::{Duration, Utc};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::client::Client;
 use crate::mouli::{self, clip, int, items, local_date, school_year, segment_ok, text, RunSummary};
-use crate::parallel::both;
+use crate::parallel::{both, parallel, MAX_PARALLEL};
+use crate::planning::{local, parse_any};
+use crate::workspace;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -35,6 +39,20 @@ pub struct ProjectView {
     pub repo_enabled: bool,
     /// Latest moulinette run of this project, if any.
     pub last_run: Option<RunSummary>,
+    /// My group's GitHub repository, read for the projects not over for long (`REPO_DAYS`).
+    pub repo: Option<RepoLinks>,
+}
+
+/// The ways to reach my group's repository, all derived from its `repoLink`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoLinks {
+    /// `https://github.com/Org/repo`: the page, opened in the browser.
+    pub web: String,
+    /// `git@github.com:Org/repo.git`: what Epitech repositories are cloned with.
+    pub ssh: String,
+    pub https: String,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -88,6 +106,10 @@ pub struct ProjectDetail {
     pub files: Vec<FileEntry>,
     /// Runs left, read with the GET of the `ta` path; `None` when it cannot be read.
     pub quota: Option<Quota>,
+    /// Start of the defense (last activity named "Défense" or "Soutenance"), if any.
+    pub defense: Option<String>,
+    /// From when the project folder can go to the archive: 18:00 (Paris) the day of the defense.
+    pub archivable_at: Option<String>,
 }
 
 /// A subject file. Text files come with their text; a PDF only says it can be opened in the
@@ -134,7 +156,7 @@ fn raw_projects(c: &Client) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
-fn view(p: &Value, last_run: Option<RunSummary>) -> ProjectView {
+fn view(p: &Value, last_run: Option<RunSummary>, repo: Option<RepoLinks>) -> ProjectView {
     let ui = &p["unitInstance"];
     ProjectView {
         id: int(&p["id"]).unwrap_or_default(),
@@ -151,20 +173,55 @@ fn view(p: &Value, last_run: Option<RunSummary>) -> ProjectView {
         },
         repo_enabled: p["repoEnabled"].as_bool().unwrap_or(false),
         last_run,
+        repo,
     }
+}
+
+/// `/units/{year}/{unit}/{instance}/projects/{id}/registrations`, the path of my group's pages.
+fn registrations_path(p: &Value) -> Option<String> {
+    let ui = &p["unitInstance"];
+    let year = text(&ui["schoolYear"]).or_else(|| text(&p["schoolYear"]))?;
+    let (unit, instance, id) = (text(&ui["unitCode"])?, text(&ui["code"])?, int(&p["id"])?);
+    [&year, &unit, &instance]
+        .iter()
+        .all(|s| segment_ok(s))
+        .then(|| format!("/units/{year}/{unit}/{instance}/projects/{id}/registrations"))
+}
+
+/// My group's repository (`registrations/me` → `repoLink`). Nothing else of the answer is read:
+/// it lists the members.
+fn my_repo(c: &Client, p: &Value) -> Option<RepoLinks> {
+    let me = c.get_cached(&format!("{}/me", registrations_path(p)?), &[]).ok()?;
+    let me = if me.is_array() { me[0].clone() } else { me };
+    let link = me["repoLink"].as_str().or_else(|| me["registration"]["repoLink"].as_str())?;
+    let r = workspace::parse_github(link)?;
+    Some(RepoLinks { web: r.web(), ssh: r.ssh(), https: r.https(), name: r.name })
+}
+
+/// Repositories are read for the projects not over, or over for less than this: the defense
+/// (and so the archiving of the folder) comes some weeks after the end.
+const REPO_DAYS: i64 = 90;
+
+fn wants_repo(p: &Value) -> bool {
+    let recent = Utc::now() - Duration::days(REPO_DAYS);
+    p["endDate"].as_str().and_then(|d| parse_any(d).ok()).is_none_or(|end| end > recent)
 }
 
 /// My projects of the year with their last run, the closest deadline first.
 pub fn projects(c: &Client) -> Result<Vec<ProjectView>, String> {
     // The results are optional here: a project still shows without them.
     let (raw, runs) = both(|| raw_projects(c), || mouli::results(c).unwrap_or_default());
-    let mut out: Vec<ProjectView> = raw?
+    let raw = raw?;
+    // One request per project for its repository, a few at a time.
+    let repos = parallel(&raw, MAX_PARALLEL, |p| if wants_repo(p) { my_repo(c, p) } else { None });
+    let mut out: Vec<ProjectView> = raw
         .iter()
-        .map(|p| {
+        .zip(repos)
+        .map(|(p, repo)| {
             let id = int(&p["id"]);
             // `runs` is newest first: the first match is the last run.
             let last = runs.iter().find(|r| r.project_instance_id.is_some() && r.project_instance_id == id).cloned();
-            view(p, last)
+            view(p, last, repo)
         })
         .collect();
     out.sort_by(|a, b| a.end.cmp(&b.end));
@@ -178,7 +235,7 @@ fn find(c: &Client, id: i64) -> Result<Value, String> {
         .ok_or_else(|| format!("Project {id} is not one of my projects this year"))
 }
 
-fn activities(v: Value) -> Vec<ActivityView> {
+pub(crate) fn activities(v: Value) -> Vec<ActivityView> {
     items(v)
         .iter()
         .map(|a| ActivityView {
@@ -212,16 +269,8 @@ fn files(tree: &Value) -> Vec<FileEntry> {
 /// GET of `/units/{year}/{unit}/{instance}/projects/{id}/registrations/{reg}/ta`. A POST on this
 /// same path launches a moulinette run: this app never sends it.
 fn quota(c: &Client, p: &Value) -> Option<Quota> {
-    let ui = &p["unitInstance"];
-    let year = text(&ui["schoolYear"]).or_else(|| text(&p["schoolYear"]))?;
-    let (unit, instance) = (text(&ui["unitCode"])?, text(&ui["code"])?);
-    let (id, reg) = (int(&p["id"])?, int(&p["registrations"][0]["id"])?);
-    if ![&year, &unit, &instance].iter().all(|s| segment_ok(s)) {
-        return None;
-    }
-    let t = c
-        .get(&format!("/units/{year}/{unit}/{instance}/projects/{id}/registrations/{reg}/ta"), &[])
-        .ok()?;
+    let reg = int(&p["registrations"][0]["id"])?;
+    let t = c.get(&format!("{}/{reg}/ta", registrations_path(p)?), &[]).ok()?;
     let d = &t["lastDelivery"];
     Some(Quota {
         remaining: int(&t["quota"]["remaining"]),
@@ -242,21 +291,26 @@ pub fn project(c: &Client, id: i64) -> Result<ProjectDetail, String> {
     let me = c.profile()?["login"].as_str().unwrap_or_default().to_string();
     let base = format!("/units/instances/projects/{id}");
     let ((detail, acts), (tree, quota)) = both(
-        || both(|| c.get(&base, &[]).ok(), || c.get(&format!("{base}/my-activities"), &[]).ok()),
-        || both(|| c.get(&format!("{base}/related-resources/files"), &[]).ok(), || quota(c, &p)),
+        || both(|| c.get(&base, &[]).ok(), || c.get_cached(&format!("{base}/my-activities"), &[]).ok()),
+        || both(|| c.get(&format!("{base}/related-resources/files"), &[]).ok(), || both(|| quota(c, &p), || my_repo(c, &p))),
     );
+    let (quota, repo) = quota;
+    let activities = acts.map(activities).unwrap_or_default();
+    let defense = workspace::defense_start(&activities);
     let detail = detail.unwrap_or(Value::Null);
     let leader = p["registrations"][0]["leaderLogin"].as_str();
     let last_run = mouli::results(c).ok().and_then(|runs| runs.into_iter().find(|r| r.project_instance_id == Some(id)));
     Ok(ProjectDetail {
-        project: view(&p, last_run),
+        project: view(&p, last_run, repo),
         slug: text(&detail["projectTemplate"]["metadata"]["slug"]),
         year: int(&p["unitInstance"]["schoolYear"]).or_else(|| int(&p["schoolYear"])),
         description: description(&detail).or_else(|| description(&p)),
         i_am_leader: leader.filter(|_| !me.is_empty()).map(|l| l == me),
-        activities: acts.map(activities).unwrap_or_default(),
+        activities,
         files: tree.as_ref().map(files).unwrap_or_default(),
         quota,
+        defense: defense.map(local),
+        archivable_at: defense.map(|d| local(workspace::archivable_at(d).fixed_offset())),
     })
 }
 

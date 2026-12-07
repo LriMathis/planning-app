@@ -1,5 +1,5 @@
 //! Planning core: my.epitech.eu client, planning reads, guarded registrations, rules and advice,
-//! moulinette results and projects (read only).
+//! moulinette results and projects (read only), project folders on this computer.
 //! No UI here, so it builds and tests without WebKit.
 
 pub mod advice;
@@ -13,3 +13,4 @@ pub mod projects;
 pub mod rules;
 pub mod settings;
 pub mod teams;
+pub mod workspace;
