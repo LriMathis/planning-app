@@ -145,9 +145,11 @@ async fn unregister(app: AppHandle, id: i64, dry_run: bool) -> Result<ActionResu
     run(app, move |c| planning::unregister(c, id, REASON, dry_run)).await
 }
 
+/// An error, not the defaults, when planning_app.json exists but cannot be read: the UI says so,
+/// and nothing saves the defaults over the user's rules.
 #[tauri::command]
-fn get_settings() -> Settings {
-    settings::load()
+fn get_settings() -> Result<Settings, String> {
+    settings::try_load()
 }
 
 #[tauri::command]

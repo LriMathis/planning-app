@@ -47,3 +47,22 @@ export function useMySlots(items: WeekItem[] | undefined, version: number): MySl
 
   return slots;
 }
+
+/**
+ * The slot selected after the activity (re)loads, which an automatic refresh can do at any time.
+ * Normally the chosen slot while it is still open to booking, else the first open one. While a
+ * checked action waits for my confirmation, the selection never moves: what I confirm is what was
+ * checked. If its slot was taken meanwhile, `stale` says the check no longer holds.
+ */
+export function reloadedSlot(
+  slots: SlotView[],
+  chosen: number | null,
+  confirming: { slot: number | null } | null,
+): { slot: number | null; stale: boolean } {
+  const open = slots.filter((s) => !s.taken && !s.locked);
+  const first = open[0]?.id ?? null;
+  const isOpen = (id: number | null) => id !== null && open.some((s) => s.id === id);
+  if (!confirming) return { slot: isOpen(chosen) ? chosen : first, stale: false };
+  if (confirming.slot === null || isOpen(confirming.slot)) return { slot: confirming.slot ?? chosen, stale: false };
+  return { slot: first, stale: true };
+}

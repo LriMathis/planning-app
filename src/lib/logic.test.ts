@@ -8,7 +8,7 @@ import { knownTheme, THEMES } from "./prefs";
 import { parsePromotion, promotionLabel } from "./promotions";
 import { fold, matchesAll } from "./text";
 import type { EventView, WeekItem } from "./types";
-import { diffPlanning, dueReminders, target } from "./watcher";
+import { diffPlanning, dueReminders, readSnapshot, target, type Snapshot } from "./watcher";
 
 const item = (id: number, start: string, end: string): WeekItem => ({
   event: {
@@ -47,20 +47,48 @@ describe("layoutDay", () => {
 });
 
 describe("diffPlanning", () => {
-  const ev = (start: string) => ({ title: "Midterm", start: `2099-11-05T${start}+01:00`, end: `2099-11-05T17:00+01:00` });
+  const ev = (start: string, day = "2099-11-05") => ({ title: "Midterm", start: `${day}T${start}+01:00`, end: `${day}T17:00+01:00` });
+  // The 4-week window on two consecutive days.
+  const snap = (events: Snapshot["events"], from = "2099-11-01", to = "2099-11-29"): Snapshot => ({ from, to, events });
+  const nextDay = (events: Snapshot["events"]) => snap(events, "2099-11-02", "2099-11-30");
 
   it("announces nothing when nothing changed", () => {
-    expect(diffPlanning({ 1: ev("14:40") }, { 1: ev("14:40") })).toEqual([]);
+    expect(diffPlanning(snap({ 1: ev("14:40") }), snap({ 1: ev("14:40") }))).toEqual([]);
   });
 
   it("detects added, moved and removed activities", () => {
-    const changes = diffPlanning({ 1: ev("14:40"), 2: ev("09:00") }, { 1: ev("15:20"), 3: ev("10:00") });
+    const changes = diffPlanning(snap({ 1: ev("14:40"), 2: ev("09:00") }), snap({ 1: ev("15:20"), 3: ev("10:00") }));
     expect(changes.map((c) => c.title).sort()).toEqual(["Ajouté à ton planning", "Horaire modifié", "Retiré de ton planning"]);
   });
 
   it("does not announce past activities that left the 4-week window", () => {
     const past = { title: "Old", start: "2000-01-01T09:00+01:00", end: "2000-01-01T10:00+01:00" };
-    expect(diffPlanning({ 9: past }, {})).toEqual([]);
+    expect(diffPlanning(snap({ 9: past }), snap({}))).toEqual([]);
+  });
+
+  it("does not announce an old registration entering the window the next day", () => {
+    const later = ev("09:00", "2099-11-29"); // day 29: just outside yesterday's window
+    expect(diffPlanning(snap({}), nextDay({ 4: later }))).toEqual([]);
+    // A real registration inside yesterday's window still is.
+    expect(diffPlanning(snap({}), nextDay({ 5: ev("09:00", "2099-11-28") })).map((c) => c.title)).toEqual(["Ajouté à ton planning"]);
+  });
+
+  it("does not announce as removed what only slid out of the window", () => {
+    // Started before today's window (a multi-day activity), still running.
+    const running = { title: "Hackathon", start: "2099-11-01T09:00+01:00", end: "2099-11-03T18:00+01:00" };
+    expect(diffPlanning(snap({ 6: running }), nextDay({}))).toEqual([]);
+  });
+
+  it("announces no addition against a snapshot saved without its window", () => {
+    const legacy = readSnapshot({ 1: ev("14:40"), 2: ev("09:00") })!;
+    const changes = diffPlanning(legacy, nextDay({ 1: ev("14:40"), 7: ev("10:00", "2099-11-29") }));
+    expect(changes.map((c) => c.title)).toEqual(["Retiré de ton planning"]);
+  });
+
+  it("reads back a stored snapshot", () => {
+    const s = snap({ 1: ev("14:40") });
+    expect(readSnapshot(JSON.parse(JSON.stringify(s)))).toEqual(s);
+    expect(readSnapshot(null)).toBeNull();
   });
 });
 
@@ -99,6 +127,16 @@ describe("frenchError", () => {
     expect(frenchError("Event is full.")).toBe("Plus de place sur cette activité.");
     expect(frenchError("Not registered to module G-CPE-110 (register the module first).")).toBe(
       "Inscris-toi d'abord au module G-CPE-110.",
+    );
+  });
+
+  it("explains an invalid settings file", () => {
+    expect(
+      frenchError(
+        'Settings file /home/me/.config/epiplan/planning_app.json is invalid (key "earliestHour": invalid type: string "9h", expected u32): fix or delete it, it is left untouched.',
+      ),
+    ).toBe(
+      'planning_app.json est illisible (key "earliestHour": invalid type: string "9h", expected u32). Corrige-le ou supprime-le pour repartir des règles par défaut : l\'app ne l\'écrasera pas.',
     );
   });
 
