@@ -5,6 +5,7 @@
 pub mod advice;
 pub mod attendees;
 pub mod client;
+pub mod files;
 pub mod mouli;
 pub mod parallel;
 pub mod planning;
