@@ -5,15 +5,16 @@ import { useNow } from "../lib/now";
 import { Avatar } from "./ui";
 import type { Profile } from "../lib/types";
 
-export type Page = "inbox" | "week" | "modules" | "teams" | "rules" | "settings";
+export type Page = "inbox" | "week" | "modules" | "teams" | "mouli" | "rules" | "settings";
 
 export const NAV: { key: Page; label: string; short: string; hint: string; icon: string }[] = [
   { key: "inbox", label: "Propositions", short: "Propositions", hint: "Ce que tes règles te suggèrent (1)", icon: "M4 6h16M4 12h10M4 18h6" },
   { key: "week", label: "Semaine", short: "Semaine", hint: "Ton planning heure par heure (2)", icon: "M4 6h16v14H4zM4 10h16M9 4v4M15 4v4" },
   { key: "modules", label: "Modules", short: "Modules", hint: "Inscriptions aux unités (3)", icon: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z" },
   { key: "teams", label: "Teams", short: "Teams", hint: "Derniers messages du canal suivi (4)", icon: "M4 5h16v11H9l-5 4z" },
-  { key: "rules", label: "Règles", short: "Règles", hint: "Ce qui est proposé ou masqué (5)", icon: "M5 7h14M5 12h14M5 17h9" },
-  { key: "settings", label: "Paramètres", short: "Réglages", hint: "Apparence, notifications (6)", icon: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
+  { key: "mouli", label: "Mouli", short: "Mouli", hint: "Résultats de la moulinette et projets (5)", icon: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 14h9" },
+  { key: "rules", label: "Règles", short: "Règles", hint: "Ce qui est proposé ou masqué (6)", icon: "M5 7h14M5 12h14M5 17h9" },
+  { key: "settings", label: "Paramètres", short: "Réglages", hint: "Apparence, notifications (7)", icon: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
 ];
 
 export function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
@@ -164,7 +165,7 @@ function MiniMonth({ weekStart, onPick }: { weekStart: Date; onPick: (d: Date) =
 /** Phone layout: tabs at the bottom of the screen instead of the sidebar. */
 export function BottomNav({ page, onPage }: { page: Page; onPage: (p: Page) => void }) {
   return (
-    <nav aria-label="Pages" className="grid shrink-0 grid-cols-6 border-t border-line bg-bg-deep/90 backdrop-blur-md md:hidden">
+    <nav aria-label="Pages" className="grid shrink-0 grid-cols-7 border-t border-line bg-bg-deep/90 backdrop-blur-md md:hidden">
       {NAV.map((n) => (
         <button
           key={n.key}

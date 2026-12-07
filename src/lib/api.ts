@@ -1,6 +1,20 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { frenchError } from "./errors";
-import type { ActionResult, Advice, EventDetail, ModuleView, Person, Profile, Settings, WeekItem } from "./types";
+import type {
+  ActionResult,
+  Advice,
+  EventDetail,
+  ModuleView,
+  Person,
+  Profile,
+  ProjectDetail,
+  ProjectFile,
+  ProjectView,
+  RunDetail,
+  RunSummary,
+  Settings,
+  WeekItem,
+} from "./types";
 
 /** Every failure reaches the UI as a French sentence (see errors.ts). */
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -138,6 +152,16 @@ export const api = {
   teamsAuto: () => invoke<AutoPick>("teams_auto"),
   teamsPrimaryChannel: (teamId: string) => invoke<Named>("teams_primary_channel", { teamId }),
   openMicrosoftUrl: (url: string) => invoke<void>("open_microsoft_url", { url }),
+  /** Latest moulinette run of each project this year, newest first. Read only: no command launches a run. */
+  mouliResults: () => invoke<RunSummary[]>("mouli_results"),
+  mouliRun: (projectInstanceId: number, runId: number) => invoke<RunDetail>("mouli_run", { projectInstanceId, runId }),
+  /** Every run of a project, oldest first. */
+  mouliHistory: (year: number, unit: string, slug: string) => invoke<RunSummary[]>("mouli_history", { year, unit, slug }),
+  projects: () => invoke<ProjectView[]>("projects"),
+  projectDetail: (id: number) => invoke<ProjectDetail>("project_detail", { id }),
+  projectFile: (id: number, path: string) => invoke<ProjectFile>("project_file", { id, path }),
+  /** Opens a subject PDF in the browser; Rust reads and checks the link itself. */
+  openProjectFile: (id: number, path: string) => invoke<void>("open_project_file", { id, path }),
   autostartState: () => invoke<{ supported: boolean; enabled: boolean; hyprland: boolean }>("autostart_state"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
 };

@@ -1,15 +1,17 @@
 // Watches the next 4 weeks: notifies when the planning changes, when new proposals appear,
-// and reminds before each registered activity, at my slot's time when it has slots.
+// and reminds before each registered activity, at my slot's time when it has slots. Also
+// announces new moulinette results and new posts of the followed Teams channel.
 // State lives in localStorage so a restart does not re-announce what was already seen.
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { cached, peekCached } from "./cache";
 import { addDays, hm, longDay, ymd } from "./format";
+import { freshRuns, resultsAnnouncement, viewOfRun, type MouliView, type SeenRuns } from "./mouli";
 import { notify } from "./notify";
 import { teamsReady, toMessage } from "./teams";
 import type { Prefs } from "./prefs";
-import type { EventDetail, EventView, SlotView, WeekItem } from "./types";
+import type { EventDetail, EventView, RunSummary, SlotView, WeekItem } from "./types";
 
 const upcomingKey = (today: Date) => `upcoming:${ymd(today)}`;
 
@@ -20,11 +22,22 @@ const KEYS = {
   seen: "planning.seenProposals",
   reminded: "planning.reminded",
   teams: "planning.seenTeamsPosts",
+  mouli: "planning.seenMouliRuns",
 };
 
 /** Posts of the followed Teams channel not announced yet (the first check only remembers them). */
 export function freshPosts<T extends { id: string }>(posts: T[], seen: string[] | null): T[] {
   return seen ? posts.filter((p) => !seen.includes(p.id)) : [];
+}
+
+/**
+ * New moulinette results since the last check: the message to show (null: nothing new, or the
+ * first check, which only remembers), where a click leads, and what to remember next.
+ */
+export function mouliNews(runs: RunSummary[], seen: SeenRuns | null) {
+  const { fresh, next } = freshRuns(runs, seen);
+  const view: MouliView = (fresh.length === 1 && viewOfRun(fresh[0])) || { kind: "list", tab: "results" };
+  return { message: resultsAnnouncement(fresh), view, next };
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -112,17 +125,20 @@ export function dueReminders(targets: Target[], leads: number[], now: number, do
 type Options = {
   prefs: Prefs;
   version: number;
-  toast: (text: string) => void;
+  /** `open`: what a click on the toast shows. */
+  toast: (text: string, open?: () => void) => void;
+  /** Shows the Mouli page at this view (a click on a "Nouveau résultat" toast). */
+  onOpenMouli: (view: MouliView) => void;
 };
 
 /** Runs in App for the whole session. Returns the activities of the next 4 weeks (for search). */
-export function useWatcher({ prefs, version, toast }: Options) {
+export function useWatcher({ prefs, version, toast, onOpenMouli }: Options) {
   // At launch: the 4 weeks saved last time (search, followed counts) until the first answer.
   const [items, setItems] = useState<WeekItem[]>(() => peekCached<WeekItem[]>(upcomingKey(new Date())) ?? []);
   const mineRef = useRef<Target[]>([]);
 
-  const announce = (title: string, body: string) => {
-    toast(`${title} : ${body.split("\n")[0]}`);
+  const announce = (title: string, body: string, open?: () => void) => {
+    toast(`${title} : ${body.split("\n")[0]}`, open);
     // A notification is only useful when the window is not in front of the user.
     if (!document.hasFocus()) notify(title, body);
   };
@@ -214,6 +230,35 @@ export function useWatcher({ prefs, version, toast }: Options) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, prefs.notifyTeams, prefs.teamsPopupStyle, prefs.theme]);
+
+  // New moulinette results, at each refresh (same cache as the Mouli page). Turned off, the
+  // memory is dropped: turning it back on starts over without announcing old runs.
+  useEffect(() => {
+    if (!prefs.notifyMouli) {
+      try {
+        localStorage.removeItem(KEYS.mouli);
+      } catch {
+        /* nothing stored */
+      }
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const runs = await cached("mouli:results", version, () => api.mouliResults());
+        if (cancelled) return;
+        const { message, view, next } = mouliNews(runs, read<SeenRuns | null>(KEYS.mouli, null));
+        write(KEYS.mouli, next);
+        if (message) announce(message.title, message.body, () => onOpenMouli(view));
+      } catch {
+        /* offline or session expired: the Mouli page shows why */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, prefs.notifyMouli]);
 
   // Reminders, checked every 30 s against the last known registered activities.
   useEffect(() => {

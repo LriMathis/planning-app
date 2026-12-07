@@ -214,12 +214,20 @@ export function Panel({ label, onClose, children }: { label: string; onClose: ()
   );
 }
 
-export function Toast({ text }: { text: string }) {
+/** `onOpen`: the toast is a button leading to what it announces (a new moulinette result). */
+export function Toast({ text, onOpen }: { text: string; onOpen?: () => void }) {
+  const style =
+    "fixed bottom-20 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 md:bottom-5 rounded-md border border-line-strong bg-card px-4 py-2 text-[13px] text-fg shadow-xl";
+  if (onOpen)
+    return (
+      <div role="status" className={style}>
+        <button type="button" onClick={onOpen} className="text-left hover:underline">
+          {text} <span className="font-medium text-accent">Voir</span>
+        </button>
+      </div>
+    );
   return (
-    <div
-      role="status"
-      className="fixed bottom-20 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 md:bottom-5 rounded-md border border-line-strong bg-card px-4 py-2 text-[13px] text-fg shadow-xl"
-    >
+    <div role="status" className={style}>
       {text}
     </div>
   );

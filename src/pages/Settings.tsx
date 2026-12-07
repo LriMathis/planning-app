@@ -80,6 +80,7 @@ export function Settings({ writes, toast }: Props) {
                 "planning.snapshot",
                 "planning.seenProposals",
                 "planning.reminded",
+                "planning.seenMouliRuns",
             ].forEach((k) => localStorage.removeItem(k));
         } catch {
             /* nothing stored */
@@ -223,6 +224,16 @@ export function Settings({ writes, toast }: Props) {
                         label="Nouvelles propositions"
                         checked={prefs.notifyProposals}
                         onChange={(v) => setPrefs({ notifyProposals: v })}
+                    />
+                </FieldRow>
+                <FieldRow
+                    label="Résultats de la moulinette"
+                    hint="Un nouveau passage sur un de tes projets, avec les tests réussis."
+                >
+                    <Switch
+                        label="Résultats de la moulinette"
+                        checked={prefs.notifyMouli}
+                        onChange={(v) => setPrefs({ notifyMouli: v })}
                     />
                 </FieldRow>
                 <FieldRow

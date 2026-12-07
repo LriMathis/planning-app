@@ -8,10 +8,13 @@ import { api } from "./lib/api";
 import { addDays, mondayOf, upcomingMonday } from "./lib/format";
 import { applyTheme, loadPrefs, PrefsContext, savePrefs, THEMES, type Prefs } from "./lib/prefs";
 import { colorFor, PeopleContext, sameName, useFollowed, type People } from "./lib/followed";
-import type { Profile, Settings as Rules } from "./lib/types";
+import type { Profile, RunSummary, Settings as Rules } from "./lib/types";
+import { peekCached } from "./lib/cache";
+import { newestFirst, resultLabel, viewOfRun, type MouliView } from "./lib/mouli";
 import { useWatcher } from "./lib/watcher";
 import { Inbox } from "./pages/Inbox";
 import { Modules } from "./pages/Modules";
+import { Mouli } from "./pages/Mouli";
 import { Rules as RulesPage } from "./pages/Rules";
 import { Settings } from "./pages/Settings";
 import { Teams } from "./pages/Teams";
@@ -34,7 +37,21 @@ export default function App() {
     setOpenId(id);
     setStartRegister(register);
   }, []);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; open?: () => void } | null>(null);
+  /** Where the Mouli page is (list, a run, a history, a project), the current view last. */
+  const [mouli, setMouli] = useState<MouliView[]>([{ kind: "list", tab: "results" }]);
+  // The Mouli entry of the sidebar, clicked while already there, goes back to its list.
+  const goPage = useCallback(
+    (p: Page) => {
+      if (p === "mouli" && page === "mouli") setMouli((s) => [s[0]?.kind === "list" ? s[0] : { kind: "list", tab: "results" }]);
+      setPage(p);
+    },
+    [page],
+  );
+  const openMouli = useCallback((view: MouliView) => {
+    setMouli(view.kind === "list" ? [view] : [{ kind: "list", tab: "results" }, view]);
+    setPage("mouli");
+  }, []);
   const [weekStart, setWeekStart] = useState(() => upcomingMonday());
   const [span, setSpan] = useState(7);
   const [overlay, setOverlay] = useState<"palette" | "help" | null>(null);
@@ -63,9 +80,11 @@ export default function App() {
     api.profile().then(setProfile).catch(() => setProfile(null));
   }, [boot]);
 
-  const notify = useCallback((text: string) => {
-    setToast(text);
-    window.setTimeout(() => setToast((t) => (t === text ? null : t)), 4000);
+  // A toast that leads somewhere (a new moulinette result) stays longer, to leave time to click it.
+  const notify = useCallback((text: string, open?: () => void) => {
+    const shown = { text, open };
+    setToast(shown);
+    window.setTimeout(() => setToast((t) => (t === shown ? null : t)), open ? 8000 : 4000);
   }, []);
 
   // Every refresh (Ctrl R, timer, after a registration or a rules change) wants fresh data:
@@ -77,7 +96,7 @@ export default function App() {
       .finally(() => setVersion((v) => v + 1));
   }, []);
 
-  const upcoming = useWatcher({ prefs, version, toast: notify });
+  const upcoming = useWatcher({ prefs, version, toast: notify, onOpenMouli: openMouli });
 
   // People you follow: their colours, follow / unfollow from anywhere, and the week filtered on one of them.
   const [focusPerson, setFocusPerson] = useState<string | null>(null);
@@ -190,9 +209,18 @@ export default function App() {
       { id: "next", group: "Actions", label: "Semaine suivante", run: () => goWeek(addDays(upcomingMonday(), 7)) },
       { id: "refresh", group: "Actions", label: "Actualiser", hint: "Ctrl R", run: refresh },
       { id: "help", group: "Actions", label: "Raccourcis clavier", hint: "?", run: () => setOverlay("help") },
+      { id: "mouli-failing", group: "Mouli", label: "Résultats de la moulinette", run: () => openMouli({ kind: "list", tab: "results" }) },
+      { id: "mouli-projects", group: "Mouli", label: "Projets et échéances", run: () => openMouli({ kind: "list", tab: "projects" }) },
+      // The last results the watcher loaded: each opens its run (none until the first check).
+      ...newestFirst(peekCached<RunSummary[]>("mouli:results") ?? []).flatMap((r) => {
+        const view = viewOfRun(r);
+        return view ? [{ id: `mouli-${r.runId}`, group: "Mouli", label: `Résultat ${r.project}`, hint: resultLabel(r), run: () => openMouli(view) }] : [];
+      }),
       ...THEMES.map((t) => ({ id: `theme-${t.id}`, group: "Thème", label: `Thème ${t.label}`, run: () => setPrefs({ theme: t.id }) })),
     ],
-    [refresh, setPrefs, goWeek],
+    // `overlay`: the results are read again each time the palette opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [refresh, setPrefs, goWeek, openMouli, overlay],
   );
 
   if (!rules)
@@ -223,7 +251,7 @@ export default function App() {
       <div className="flex h-full">
         <Sidebar
           page={page}
-          onPage={setPage}
+          onPage={goPage}
           profile={profile}
           weekStart={weekStart}
           onPickDay={(d) => setWeekStart(mondayOf(d))}
@@ -267,6 +295,7 @@ export default function App() {
                 )}
                 {page === "modules" && <Modules settings={rules} version={version} />}
                 {page === "teams" && <Teams version={version} onSettings={() => setPage("settings")} />}
+                {page === "mouli" && <Mouli version={version} stack={mouli} onStack={setMouli} onOpenEvent={(id) => openEvent(id)} />}
                 {page === "rules" && (
                   <RulesPage
                     settings={rules}
@@ -283,7 +312,7 @@ export default function App() {
             )}
           </main>
 
-          <BottomNav page={page} onPage={setPage} />
+          <BottomNav page={page} onPage={goPage} />
         </div>
 
         {openId !== null && (
@@ -302,7 +331,18 @@ export default function App() {
           <Palette commands={commands} items={upcoming} onOpenEvent={(id) => openEvent(id)} onClose={() => setOverlay(null)} />
         )}
         {overlay === "help" && <ShortcutsHelp onClose={() => setOverlay(null)} />}
-        {toast && <Toast text={toast} />}
+        {toast && (
+          <Toast
+            text={toast.text}
+            onOpen={
+              toast.open &&
+              (() => {
+                toast.open?.();
+                setToast(null);
+              })
+            }
+          />
+        )}
       </div>
       </PeopleContext.Provider>
     </PrefsContext.Provider>
