@@ -1,5 +1,15 @@
 # Journal des versions
 
+## Prochaine version
+
+- **Mouli** : nouvelle page (touche `5`, aussi dans `Ctrl K`). Le dernier passage de la moulinette sur chaque projet, le plus récent d'abord : tests réussis sur le total et pourcentage, échecs traduits (erreur de livraison, ne compile pas, aucun test réussi, coding style éliminatoire, plantage), coding style (erreurs, pénalité ou « trop d'erreurs »), couverture. Filtre « En échec seulement ».
+- Détail d'un passage : tests groupés par compétence (réussi, échoué, plantage, obligatoire) avec le message de la moulinette, erreurs de coding style par règle, erreur de livraison, fonctions interdites, couverture en lignes et branches, traces de compilation et d'analyse repliées.
+- Historique d'un projet : tous ses passages et une courbe du pourcentage de tests réussis ; chaque point ouvre son passage.
+- **Projets** (onglet de la page Mouli) : projets en cours et à venir avec l'échéance, les jours restants, la taille du groupe et le dernier résultat. Fiche projet : description, tes activités (un clic ouvre l'activité), passages restants, dernier push, fichiers du sujet (texte affiché dans l'app, PDF ouvert dans le navigateur).
+- Notification « Nouveau résultat : <projet> — X/Y tests (Z %) » (ou un résumé groupé) à chaque actualisation ; un clic sur le message dans l'app ouvre le passage. Paramètres › Notifications › Résultats de la moulinette (activé par défaut).
+- Tout est en lecture seule : l'app ne lance jamais de moulinette. Seule la taille du groupe est gardée, jamais les logins des autres membres ; les correcteurs n'apparaissent pas. La liste des résultats et des projets est gardée sur le disque comme le planning, pas le détail des passages.
+- Les raccourcis changent : `5` Mouli, `6` Règles, `7` Paramètres.
+
 ## 0.2.4 — 2026-12-07
 
 - **Teams** : nouvelle page avec les derniers messages des canaux suivis (Général et Vie étudiante), groupés par jour, avec l'auteur, la provenance, les bannières d'annonce (titre et couleur) et le texte en Markdown, replié avec un fondu. Badge des messages non lus. Une notification à chaque nouveau message.
