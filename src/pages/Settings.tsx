@@ -9,6 +9,7 @@ import {
 import { DEFAULT_PREFS, isLinux, POPUP_STYLES, THEMES, usePrefs } from "../lib/prefs";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { TeamsSettings } from "../components/TeamsSettings";
+import { ProjectsSettings } from "../components/ProjectsSettings";
 import {
     Button,
     FieldRow,
@@ -81,6 +82,7 @@ export function Settings({ writes, toast }: Props) {
                 "planning.seenProposals",
                 "planning.reminded",
                 "planning.seenMouliRuns",
+                "planning.archiveWarned",
             ].forEach((k) => localStorage.removeItem(k));
         } catch {
             /* nothing stored */
@@ -283,6 +285,8 @@ export function Settings({ writes, toast }: Props) {
             </Section>
 
             <TeamsSettings toast={toast} />
+
+            <ProjectsSettings toast={toast} />
 
             <Section title="Général">
                 <FieldRow label="Page d'ouverture">

@@ -176,7 +176,7 @@ describe("mouliNews (watcher)", () => {
     const { next } = mouliNews([run(1), run(5, { projectInstanceId: 99 })], null);
     const news = mouliNews([run(2), run(6, { projectInstanceId: 99 })], next);
     expect(news.message?.title).toBe("2 nouveaux résultats");
-    expect(news.view).toEqual({ kind: "list", tab: "results" });
+    expect(news.view).toEqual({ kind: "results" });
   });
 });
 

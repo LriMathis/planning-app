@@ -25,11 +25,12 @@ type Entry = {
 const MAX_KEYS = 60;
 
 /**
- * What goes to disk: my planning, proposals, modules, and the moulinette list and projects (built
- * from explicit fields in Rust: a group is only a size). Never the attendee lists (other
- * students' names), nor a run's detail (its traces are raw build output).
+ * What goes to disk: my planning, proposals, modules, and the moulinette list (built from explicit
+ * fields in Rust: a group is only a size). Never the attendee lists (other students' names), nor
+ * a run's detail (its traces are raw build output), nor the projects (their repository name may
+ * hold the login of whoever created it), nor my folders.
  */
-const PERSISTED = ["week:", "upcoming:", "advice:", "modules", "mouli:results", "mouli:projects"];
+const PERSISTED = ["week:", "upcoming:", "advice:", "modules", "mouli:results"];
 const STORAGE_KEY = "planning.cache.v1";
 const MAX_SAVED = 24;
 const MAX_SAVED_CHARS = 2_000_000;

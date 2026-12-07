@@ -8,17 +8,21 @@ import { api } from "./lib/api";
 import { addDays, mondayOf, upcomingMonday } from "./lib/format";
 import { applyTheme, loadPrefs, PrefsContext, savePrefs, THEMES, type Prefs } from "./lib/prefs";
 import { colorFor, PeopleContext, sameName, useFollowed, type People } from "./lib/followed";
-import type { Profile, RunSummary, Settings as Rules } from "./lib/types";
+import type { Profile, ProjectView, RunSummary, Settings as Rules } from "./lib/types";
 import { peekCached } from "./lib/cache";
-import { newestFirst, resultLabel, viewOfRun, type MouliView } from "./lib/mouli";
+import { newestFirst, projectState, resultLabel, viewOfRun, type MouliView } from "./lib/mouli";
 import { useWatcher } from "./lib/watcher";
 import { Inbox } from "./pages/Inbox";
 import { Modules } from "./pages/Modules";
-import { Mouli } from "./pages/Mouli";
+import { PROJECTS_KEY } from "./pages/Projects";
+import { Views } from "./pages/Views";
 import { Rules as RulesPage } from "./pages/Rules";
 import { Settings } from "./pages/Settings";
 import { Teams } from "./pages/Teams";
 import { Week } from "./pages/Week";
+
+type ViewsPage = "mouli" | "projects";
+const ROOTS: Record<ViewsPage, MouliView> = { mouli: { kind: "results" }, projects: { kind: "projects" } };
 
 const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
@@ -38,20 +42,25 @@ export default function App() {
     setStartRegister(register);
   }, []);
   const [toast, setToast] = useState<{ text: string; open?: () => void } | null>(null);
-  /** Where the Mouli page is (list, a run, a history, a project), the current view last. */
-  const [mouli, setMouli] = useState<MouliView[]>([{ kind: "list", tab: "results" }]);
-  // The Mouli entry of the sidebar, clicked while already there, goes back to its list.
+  /** Where the Mouli and Projets pages are (their list, then a run, a history, a project). */
+  const [stacks, setStacks] = useState<Record<ViewsPage, MouliView[]>>({ mouli: [ROOTS.mouli], projects: [ROOTS.projects] });
+  const setStack = useCallback((p: ViewsPage, stack: MouliView[]) => setStacks((s) => ({ ...s, [p]: stack })), []);
+  // A page of the sidebar clicked while already there goes back to its list.
   const goPage = useCallback(
     (p: Page) => {
-      if (p === "mouli" && page === "mouli") setMouli((s) => [s[0]?.kind === "list" ? s[0] : { kind: "list", tab: "results" }]);
+      if ((p === "mouli" || p === "projects") && p === page) setStack(p, [ROOTS[p]]);
       setPage(p);
     },
-    [page],
+    [page, setStack],
   );
-  const openMouli = useCallback((view: MouliView) => {
-    setMouli(view.kind === "list" ? [view] : [{ kind: "list", tab: "results" }, view]);
-    setPage("mouli");
-  }, []);
+  /** Shows `view` in the Mouli or Projets page (a toast, the palette), with "Retour" to its list. */
+  const openView = useCallback(
+    (p: ViewsPage, view: MouliView) => {
+      setStack(p, view.kind === ROOTS[p].kind ? [ROOTS[p]] : [ROOTS[p], view]);
+      setPage(p);
+    },
+    [setStack],
+  );
   const [weekStart, setWeekStart] = useState(() => upcomingMonday());
   const [span, setSpan] = useState(7);
   const [overlay, setOverlay] = useState<"palette" | "help" | null>(null);
@@ -96,7 +105,7 @@ export default function App() {
       .finally(() => setVersion((v) => v + 1));
   }, []);
 
-  const upcoming = useWatcher({ prefs, version, toast: notify, onOpenMouli: openMouli });
+  const upcoming = useWatcher({ prefs, version, toast: notify, onOpenView: openView, onFilesMoved: refresh });
 
   // People you follow: their colours, follow / unfollow from anywhere, and the week filtered on one of them.
   const [focusPerson, setFocusPerson] = useState<string | null>(null);
@@ -209,18 +218,20 @@ export default function App() {
       { id: "next", group: "Actions", label: "Semaine suivante", run: () => goWeek(addDays(upcomingMonday(), 7)) },
       { id: "refresh", group: "Actions", label: "Actualiser", hint: "Ctrl R", run: refresh },
       { id: "help", group: "Actions", label: "Raccourcis clavier", hint: "?", run: () => setOverlay("help") },
-      { id: "mouli-failing", group: "Mouli", label: "Résultats de la moulinette", run: () => openMouli({ kind: "list", tab: "results" }) },
-      { id: "mouli-projects", group: "Mouli", label: "Projets et échéances", run: () => openMouli({ kind: "list", tab: "projects" }) },
-      // The last results the watcher loaded: each opens its run (none until the first check).
+      { id: "mouli-results", group: "Mouli", label: "Résultats de la moulinette", run: () => openView("mouli", ROOTS.mouli) },
+      // The last results and projects loaded: each opens its page (none before the first load).
       ...newestFirst(peekCached<RunSummary[]>("mouli:results") ?? []).flatMap((r) => {
         const view = viewOfRun(r);
-        return view ? [{ id: `mouli-${r.runId}`, group: "Mouli", label: `Résultat ${r.project}`, hint: resultLabel(r), run: () => openMouli(view) }] : [];
+        return view ? [{ id: `mouli-${r.runId}`, group: "Mouli", label: `Résultat ${r.project}`, hint: resultLabel(r), run: () => openView("mouli", view) }] : [];
       }),
+      ...(peekCached<ProjectView[]>(PROJECTS_KEY) ?? [])
+        .filter((p) => projectState(p, new Date()) !== "past")
+        .map((p) => ({ id: `project-${p.id}`, group: "Projets", label: `Projet ${p.name}`, hint: p.unitCode, run: () => openView("projects", { kind: "project", id: p.id, title: p.name }) })),
       ...THEMES.map((t) => ({ id: `theme-${t.id}`, group: "Thème", label: `Thème ${t.label}`, run: () => setPrefs({ theme: t.id }) })),
     ],
     // `overlay`: the results are read again each time the palette opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [refresh, setPrefs, goWeek, openMouli, overlay],
+    [refresh, setPrefs, goWeek, openView, overlay],
   );
 
   if (!rules)
@@ -295,7 +306,19 @@ export default function App() {
                 )}
                 {page === "modules" && <Modules settings={rules} version={version} />}
                 {page === "teams" && <Teams version={version} onSettings={() => setPage("settings")} />}
-                {page === "mouli" && <Mouli version={version} stack={mouli} onStack={setMouli} onOpenEvent={(id) => openEvent(id)} />}
+                {(page === "mouli" || page === "projects") && (
+                  <Views
+                    key={page}
+                    root={page === "mouli" ? "results" : "projects"}
+                    version={version}
+                    stack={stacks[page]}
+                    onStack={(stack) => setStack(page, stack)}
+                    onOpenEvent={(id) => openEvent(id)}
+                    onSettings={() => setPage("settings")}
+                    onChanged={refresh}
+                    notify={notify}
+                  />
+                )}
                 {page === "rules" && (
                   <RulesPage
                     settings={rules}

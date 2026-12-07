@@ -5,13 +5,16 @@
 import { dayKey, hm } from "./format";
 import type { CodingStyle, Coverage, ProjectView, RunSummary } from "./types";
 
-/** Where the Mouli page is. Kept by App, so a toast can open a run and switching pages keeps it. */
+/**
+ * Where the Mouli or Projets page is. Each page keeps its own stack of views in App (its list
+ * first), so a toast can open a run and switching pages keeps the place.
+ */
 export type MouliView =
-  | { kind: "list"; tab: MouliTab }
+  | { kind: "results" }
+  | { kind: "projects" }
   | { kind: "run"; projectInstanceId: number; runId: number; title: string }
   | { kind: "history"; year: number; unit: string; slug: string; title: string }
   | { kind: "project"; id: number; title: string };
-export type MouliTab = "results" | "projects";
 
 /** The failure flags of a run, as the intranet names them. Unknown ones keep their name. */
 export const FLAG_LABELS: Record<string, string> = {

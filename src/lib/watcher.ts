@@ -1,6 +1,7 @@
 // Watches the next 4 weeks: notifies when the planning changes, when new proposals appear,
 // and reminds before each registered activity, at my slot's time when it has slots. Also
-// announces new moulinette results and new posts of the followed Teams channel.
+// announces new moulinette results and new posts of the followed Teams channel, and moves the
+// project folders whose defense is over to the archive (the checks and the move are in Rust).
 // State lives in localStorage so a restart does not re-announce what was already seen.
 
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { cached, peekCached } from "./cache";
 import { addDays, hm, longDay, ymd } from "./format";
 import { freshRuns, resultsAnnouncement, viewOfRun, type MouliView, type SeenRuns } from "./mouli";
 import { notify } from "./notify";
+import { archiveNews } from "./workspace";
 import { teamsReady, toMessage } from "./teams";
 import type { Prefs } from "./prefs";
 import type { EventDetail, EventView, RunSummary, SlotView, WeekItem } from "./types";
@@ -23,6 +25,7 @@ const KEYS = {
   reminded: "planning.reminded",
   teams: "planning.seenTeamsPosts",
   mouli: "planning.seenMouliRuns",
+  archiveWarned: "planning.archiveWarned",
 };
 
 /** Posts of the followed Teams channel not announced yet (the first check only remembers them). */
@@ -36,7 +39,7 @@ export function freshPosts<T extends { id: string }>(posts: T[], seen: string[] 
  */
 export function mouliNews(runs: RunSummary[], seen: SeenRuns | null) {
   const { fresh, next } = freshRuns(runs, seen);
-  const view: MouliView = (fresh.length === 1 && viewOfRun(fresh[0])) || { kind: "list", tab: "results" };
+  const view: MouliView = (fresh.length === 1 && viewOfRun(fresh[0])) || { kind: "results" };
   return { message: resultsAnnouncement(fresh), view, next };
 }
 
@@ -127,12 +130,14 @@ type Options = {
   version: number;
   /** `open`: what a click on the toast shows. */
   toast: (text: string, open?: () => void) => void;
-  /** Shows the Mouli page at this view (a click on a "Nouveau résultat" toast). */
-  onOpenMouli: (view: MouliView) => void;
+  /** Shows the Mouli or Projets page at this view (a click on a toast). */
+  onOpenView: (page: "mouli" | "projects", view: MouliView) => void;
+  /** A project folder was archived: the pages showing folders must reload. */
+  onFilesMoved: () => void;
 };
 
 /** Runs in App for the whole session. Returns the activities of the next 4 weeks (for search). */
-export function useWatcher({ prefs, version, toast, onOpenMouli }: Options) {
+export function useWatcher({ prefs, version, toast, onOpenView, onFilesMoved }: Options) {
   // At launch: the 4 weeks saved last time (search, followed counts) until the first answer.
   const [items, setItems] = useState<WeekItem[]>(() => peekCached<WeekItem[]>(upcomingKey(new Date())) ?? []);
   const mineRef = useRef<Target[]>([]);
@@ -249,7 +254,7 @@ export function useWatcher({ prefs, version, toast, onOpenMouli }: Options) {
         if (cancelled) return;
         const { message, view, next } = mouliNews(runs, read<SeenRuns | null>(KEYS.mouli, null));
         write(KEYS.mouli, next);
-        if (message) announce(message.title, message.body, () => onOpenMouli(view));
+        if (message) announce(message.title, message.body, () => onOpenView("mouli", view));
       } catch {
         /* offline or session expired: the Mouli page shows why */
       }
@@ -259,6 +264,29 @@ export function useWatcher({ prefs, version, toast, onOpenMouli }: Options) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, prefs.notifyMouli]);
+
+  // Project folders whose defense is over (18:00 Paris that day), at each refresh: archived by
+  // Rust when set so and nothing is unpushed, else announced once. If the app was closed at
+  // 18:00, this happens at the first check after.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const events = await api.checkArchives();
+        if (cancelled) return;
+        const { messages, warned } = archiveNews(events, read<string[]>(KEYS.archiveWarned, []));
+        write(KEYS.archiveWarned, warned);
+        for (const m of messages) announce(m.title, m.body, () => onOpenView("projects", { kind: "project", id: m.projectId, title: m.name }));
+        if (events.some((e) => e.state === "archived")) onFilesMoved();
+      } catch {
+        /* no projects folder, offline: the Projets page shows why */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   // Reminders, checked every 30 s against the last known registered activities.
   useEffect(() => {

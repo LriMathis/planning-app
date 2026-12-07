@@ -233,6 +233,17 @@ export interface ProjectView {
   group: { size: number | null; min: number | null; max: number | null };
   repoEnabled: boolean;
   lastRun: RunSummary | null;
+  /** My group's repository (from `repoLink`); may name whoever created it: never saved to disk. */
+  repo: RepoLinks | null;
+}
+
+export interface RepoLinks {
+  /** https://github.com/Org/repo */
+  web: string;
+  /** git@github.com:Org/repo.git */
+  ssh: string;
+  https: string;
+  name: string;
 }
 
 export interface ActivityView {
@@ -266,6 +277,10 @@ export interface ProjectDetail {
   activities: ActivityView[];
   files: FileEntry[];
   quota: Quota | null;
+  /** Start of the defense, if the project has one. */
+  defense: string | null;
+  /** 18:00 (Paris) on the defense day: from then on the folder can go to the archive. */
+  archivableAt: string | null;
 }
 
 /** A subject file: its text, or `openable` for a PDF opened in the browser. */
@@ -276,4 +291,49 @@ export interface ProjectFile {
   mime: string | null;
   openable: boolean;
   reason: string | null;
+}
+
+/* ───────────── Project folders on this computer (planning-core workspace.rs) ───────────── */
+
+export interface WorkspaceConfig {
+  /** As typed, e.g. "~/Documents/epitech"; null until chosen. */
+  root: string | null;
+  archive: string;
+  autoArchive: boolean;
+}
+
+export interface LocalProject {
+  projectId: number | null;
+  path: string;
+  /** Relative to the projects folder, or to the archive folder when archived. */
+  rel: string;
+  remote: string | null;
+  archived: boolean;
+}
+
+export interface Overview {
+  config: WorkspaceConfig;
+  /** The projects folder, expanded; null when not chosen or missing. */
+  root: string | null;
+  local: LocalProject[];
+  /** Where a project can be cloned ("" = the projects folder itself). */
+  folders: string[];
+}
+
+export interface GitState {
+  dirty: boolean;
+  upstream: boolean;
+  unpushed: number | null;
+}
+
+export interface ArchiveEvent {
+  projectId: number;
+  name: string;
+  rel: string;
+  defense: string;
+  /** archived: moved now; blocked: something is not pushed; due: automatic archiving is off. */
+  state: "archived" | "blocked" | "due";
+  git: GitState | null;
+  to: string | null;
+  error: string | null;
 }

@@ -7,6 +7,9 @@ import type {
   ModuleView,
   Person,
   Profile,
+  ArchiveEvent,
+  GitState,
+  Overview,
   ProjectDetail,
   ProjectFile,
   ProjectView,
@@ -14,6 +17,7 @@ import type {
   RunSummary,
   Settings,
   WeekItem,
+  WorkspaceConfig,
 } from "./types";
 
 /** Every failure reaches the UI as a French sentence (see errors.ts). */
@@ -162,6 +166,18 @@ export const api = {
   projectFile: (id: number, path: string) => invoke<ProjectFile>("project_file", { id, path }),
   /** Opens a subject PDF in the browser; Rust reads and checks the link itself. */
   openProjectFile: (id: number, path: string) => invoke<void>("open_project_file", { id, path }),
+  workspaceConfig: () => invoke<WorkspaceConfig>("workspace_config"),
+  /** Checked in Rust: the folder must exist, the archive be a plain name. Returns what was saved. */
+  setWorkspaceConfig: (config: WorkspaceConfig) => invoke<WorkspaceConfig>("set_workspace_config", { config }),
+  /** My project folders on this computer, matched to the projects by their GitHub remote. */
+  workspaceOverview: () => invoke<Overview>("workspace_overview"),
+  /** Archives the projects whose defense is over (when set so and nothing is unpushed). */
+  checkArchives: () => invoke<ArchiveEvent[]>("check_archives"),
+  archiveProject: (id: number, allowUnpushed: boolean) => invoke<string>("archive_project", { id, allowUnpushed }),
+  /** `git clone` of my group's repository into a folder of the projects folder ("" = its root). */
+  cloneProject: (id: number, folder: string, https: boolean) => invoke<string>("clone_project", { id, folder, https }),
+  projectGit: (id: number) => invoke<GitState | null>("project_git", { id }),
+  openRepo: (id: number) => invoke<void>("open_repo", { id }),
   autostartState: () => invoke<{ supported: boolean; enabled: boolean; hyprland: boolean }>("autostart_state"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
 };
