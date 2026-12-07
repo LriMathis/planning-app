@@ -6,7 +6,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Mutex, MutexGuard, RwLock};
@@ -16,6 +15,8 @@ use reqwest::blocking::Client as Http;
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+use crate::files::write_atomic;
 
 const BASE: &str = "https://my.epitech.eu/api";
 
@@ -147,7 +148,8 @@ impl Client {
             fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string(&self.tokens()).map_err(|e| e.to_string())?;
-        write_private(path, &text)
+        // Atomic: the Python tools may read or rewrite it at the same moment.
+        write_atomic(path, text.as_bytes(), true)
     }
 
     fn raw(
@@ -327,20 +329,6 @@ fn python_for(script: &Path) -> PathBuf {
         Some(p) if p.exists() => p,
         _ => PathBuf::from(if cfg!(windows) { "python" } else { "python3" }),
     }
-}
-
-/// Writes a secret file readable by the user only (0600 on Unix).
-/// On Windows the file inherits the ACL of the user's profile folder, which is already private.
-pub(crate) fn write_private(path: &Path, text: &str) -> Result<(), String> {
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(path).map_err(|e| e.to_string())?;
-    file.write_all(text.as_bytes()).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -13,7 +13,8 @@ use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::client::{config_dir, write_private};
+use crate::client::config_dir;
+use crate::files::write_atomic;
 
 const GRAPH: &str = "https://graph.microsoft.com/v1.0";
 /// Only scopes a student can accept alone, so sign-in works before the admin's consent.
@@ -131,7 +132,8 @@ pub fn load() -> TeamsConfig {
 
 fn save(c: &TeamsConfig) -> Result<(), String> {
     fs::create_dir_all(config_dir()).map_err(|e| e.to_string())?;
-    write_private(&path(), &serde_json::to_string_pretty(c).map_err(|e| e.to_string())?)
+    let json = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
+    write_atomic(&path(), json.as_bytes(), true)
 }
 
 fn now() -> u64 {

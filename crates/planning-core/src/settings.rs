@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::client::config_dir;
+use crate::files::write_atomic;
 use crate::rules::{render_rules_md, Settings, GENERATED_MARK};
 
 const SETTINGS_FILE: &str = "planning_app.json";
@@ -89,7 +90,7 @@ pub fn save_in(dir: &Path, s: &Settings) -> Result<(), String> {
     load_from(dir)?;
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let json = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
-    fs::write(settings_file(dir), json).map_err(|e| e.to_string())?;
+    write_atomic(&settings_file(dir), json.as_bytes(), false)?;
     write_rules_md(dir, s)
 }
 
@@ -101,7 +102,7 @@ fn write_rules_md(dir: &Path, s: &Settings) -> Result<(), String> {
             fs::copy(&path, rules_backup(dir)).map_err(|e| e.to_string())?;
         }
     }
-    fs::write(path, render_rules_md(s)).map_err(|e| e.to_string())
+    write_atomic(&path, render_rules_md(s).as_bytes(), false)
 }
 
 pub fn load_refused() -> Vec<i64> {
@@ -118,7 +119,7 @@ pub fn save_refused(ids: &[i64]) -> Result<(), String> {
     sorted.sort();
     sorted.dedup();
     let json = serde_json::to_string(&sorted).map_err(|e| e.to_string())?;
-    fs::write(refused_file(&dir), json).map_err(|e| e.to_string())
+    write_atomic(&refused_file(&dir), json.as_bytes(), false)
 }
 
 #[cfg(test)]
