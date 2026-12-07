@@ -1,11 +1,14 @@
-//! Planning core: my.epitech.eu client, planning reads, guarded registrations, rules and advice.
+//! Planning core: my.epitech.eu client, planning reads, guarded registrations, rules and advice,
+//! moulinette results and projects (read only).
 //! No UI here, so it builds and tests without WebKit.
 
 pub mod advice;
 pub mod attendees;
 pub mod client;
+pub mod mouli;
 pub mod parallel;
 pub mod planning;
+pub mod projects;
 pub mod rules;
 pub mod settings;
 pub mod teams;
