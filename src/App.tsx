@@ -330,7 +330,7 @@ export default function App() {
                     }}
                   />
                 )}
-                {page === "settings" && <Settings writes={writes} toast={notify} />}
+                {page === "settings" && <Settings writes={writes} toast={notify} onChanged={refresh} />}
               </div>
             )}
           </main>

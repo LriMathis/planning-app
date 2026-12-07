@@ -34,13 +34,21 @@ pub async fn workspace_overview(app: AppHandle) -> Result<Overview, String> {
 
 /// At each refresh: archives the projects whose defense is over (if set so and safe). Skipped
 /// while a clone or a move is running; nothing to do without a projects folder.
+/// `force` ("Archiver maintenant"): archives even with automatic archiving off, and waits for a
+/// running clone instead of skipping.
 #[tauri::command]
-pub async fn check_archives(app: AppHandle) -> Result<Vec<ArchiveEvent>, String> {
+pub async fn check_archives(app: AppHandle, force: Option<bool>) -> Result<Vec<ArchiveEvent>, String> {
+    let force = force.unwrap_or(false);
     let cfg = workspace::load_config();
     let Some(root) = workspace::root_of(&cfg) else { return Ok(vec![]) };
     run(app, move |c| {
-        let Ok(_busy) = BUSY.try_lock() else { return Ok(vec![]) };
-        workspace::check_archives(c, &cfg, &root, Utc::now(), &workspace::audit_file())
+        let _busy = if force {
+            BUSY.lock().unwrap_or_else(|p| p.into_inner())
+        } else {
+            let Ok(b) = BUSY.try_lock() else { return Ok(vec![]) };
+            b
+        };
+        workspace::check_archives(c, &cfg, &root, force, Utc::now(), &workspace::audit_file())
     })
     .await
 }

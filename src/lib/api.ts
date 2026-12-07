@@ -172,7 +172,8 @@ export const api = {
   /** My project folders on this computer, matched to the projects by their GitHub remote. */
   workspaceOverview: () => invoke<Overview>("workspace_overview"),
   /** Archives the projects whose defense is over (when set so and nothing is unpushed). */
-  checkArchives: () => invoke<ArchiveEvent[]>("check_archives"),
+  /** `force`: "Archiver maintenant" in the settings, even with automatic archiving off. */
+  checkArchives: (force = false) => invoke<ArchiveEvent[]>("check_archives", { force }),
   archiveProject: (id: number, allowUnpushed: boolean) => invoke<string>("archive_project", { id, allowUnpushed }),
   /** `git clone` of my group's repository into a folder of the projects folder ("" = its root). */
   cloneProject: (id: number, folder: string, https: boolean) => invoke<string>("clone_project", { id, folder, https }),

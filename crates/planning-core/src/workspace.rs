@@ -556,7 +556,9 @@ fn my_activities(c: &Client, id: i64) -> Vec<ActivityView> {
 /// At each check: projects on disk whose defense is over (18:00 Paris that day). With
 /// `auto_archive`, those with nothing left to push are moved to the archive; the others are left
 /// in place and reported. If the app was not running at 18:00, this happens at the next check.
-pub fn check_archives(c: &Client, cfg: &WorkspaceConfig, root: &Path, now: DateTime<Utc>, audit_to: &Path) -> Result<Vec<ArchiveEvent>, String> {
+/// `force`: "Archiver maintenant" in the settings, archives what is due even with automatic
+/// archiving off. The other checks stay: defense over, nothing left to push.
+pub fn check_archives(c: &Client, cfg: &WorkspaceConfig, root: &Path, force: bool, now: DateTime<Utc>, audit_to: &Path) -> Result<Vec<ArchiveEvent>, String> {
     let list = projects::projects(c)?;
     let mut out = vec![];
     for lp in link(scan(root, &cfg.archive), &list) {
@@ -570,8 +572,8 @@ pub fn check_archives(c: &Client, cfg: &WorkspaceConfig, root: &Path, now: DateT
         let mut ev = ArchiveEvent { project_id: id, name, rel: lp.repo.rel.clone(), defense: local(defense), state: "due".into(), git: git.clone(), to: None, error: None };
         if !git.as_ref().is_some_and(GitState::safe) {
             ev.state = "blocked".into();
-        } else if cfg.auto_archive {
-            match archive_path(root, &cfg.archive, Path::new(&lp.repo.path), id, "auto", audit_to) {
+        } else if cfg.auto_archive || force {
+            match archive_path(root, &cfg.archive, Path::new(&lp.repo.path), id, if force { "forced" } else { "auto" }, audit_to) {
                 Ok(to) => {
                     ev.state = "archived".into();
                     ev.to = Some(to);

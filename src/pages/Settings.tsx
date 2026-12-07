@@ -20,7 +20,7 @@ import {
     Switch,
 } from "../components/ui";
 
-type Props = { writes: boolean; toast: (text: string) => void };
+type Props = { writes: boolean; toast: (text: string) => void; onChanged: () => void };
 
 
 /** A reminder 5 min ahead, to see the chosen style (id 0: "Voir" only shows the app). */
@@ -65,7 +65,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => ({
     label: `${h}:00`,
 }));
 
-export function Settings({ writes, toast }: Props) {
+export function Settings({ writes, toast, onChanged }: Props) {
     const { prefs, setPrefs } = usePrefs();
     const [perm, setPerm] = useState<Permission>("unknown");
     const [autostart, setAutostart] = useState<Awaited<ReturnType<typeof api.autostartState>> | null>(null);
@@ -286,7 +286,7 @@ export function Settings({ writes, toast }: Props) {
 
             <TeamsSettings toast={toast} />
 
-            <ProjectsSettings toast={toast} />
+            <ProjectsSettings toast={toast} onChanged={onChanged} />
 
             <Section title="Général">
                 <FieldRow label="Page d'ouverture">

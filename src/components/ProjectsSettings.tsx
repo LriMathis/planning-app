@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import type { WorkspaceConfig } from "../lib/types";
+import type { ArchiveEvent, WorkspaceConfig } from "../lib/types";
 import { Button, FieldRow, Section, Switch } from "./ui";
 
 const input = "h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none focus:border-accent sm:w-64";
@@ -9,10 +9,57 @@ const input = "h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] t
  * Paramètres › Projets: the projects folder, the archive folder and automatic archiving. Saved
  * by Rust in ~/.config/epiplan/workspace.json (checked there: the folder must exist).
  */
-export function ProjectsSettings({ toast }: { toast: (text: string) => void }) {
+export function ProjectsSettings({ toast, onChanged }: { toast: (text: string) => void; onChanged: () => void }) {
   const [saved, setSaved] = useState<WorkspaceConfig | null>(null);
   const [root, setRoot] = useState("");
   const [archive, setArchive] = useState("archive");
+  const [busy, setBusy] = useState(false);
+  /** Defense over but something is not pushed: archived only if confirmed here. */
+  const [held, setHeld] = useState<ArchiveEvent[]>([]);
+
+  // "Archiver maintenant": what the refresh would archive, even with automatic archiving off.
+  // The defense must be over; projects with unpushed work wait for a second click.
+  const archiveNow = async () => {
+    setBusy(true);
+    setHeld([]);
+    try {
+      const events = await api.checkArchives(true);
+      const moved = events.filter((e) => e.state === "archived").length;
+      const blocked = events.filter((e) => e.state === "blocked");
+      setHeld(blocked.filter((e) => !e.error));
+      const failed = blocked.filter((e) => e.error);
+      toast(
+        events.length === 0
+          ? "Aucun projet à archiver : aucune défense n'est passée pour les projets sur cet ordinateur."
+          : [
+              moved > 0 && `${moved} projet${moved > 1 ? "s" : ""} archivé${moved > 1 ? "s" : ""}`,
+              blocked.length - failed.length > 0 && `${blocked.length - failed.length} avec des changements non poussés`,
+              failed.length > 0 && `${failed.length} impossible${failed.length > 1 ? "s" : ""} : ${failed[0].error}`,
+            ]
+              .filter(Boolean)
+              .join(", "),
+      );
+      if (moved > 0) onChanged();
+    } catch (e) {
+      toast(`Archivage impossible : ${String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const archiveAnyway = async (ev: ArchiveEvent) => {
+    setBusy(true);
+    try {
+      const to = await api.archiveProject(ev.projectId, true);
+      setHeld((h) => h.filter((e) => e.projectId !== ev.projectId));
+      toast(`${ev.name} archivé dans ${to}`);
+      onChanged();
+    } catch (e) {
+      toast(`${ev.name} non archivé : ${String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     api
@@ -70,6 +117,29 @@ export function ProjectsSettings({ toast }: { toast: (text: string) => void }) {
           onChange={(v) => save({ autoArchive: v }, v ? "Archivage automatique activé" : "Archivage automatique désactivé")}
         />
       </FieldRow>
+      <FieldRow
+        label="Archiver maintenant"
+        hint="Range tout de suite les projets dont la défense est passée, même si l'archivage automatique est désactivé."
+      >
+        <Button variant="outline" disabled={busy || !saved.root} onClick={archiveNow}>
+          {busy ? "Archivage…" : "Archiver maintenant"}
+        </Button>
+      </FieldRow>
+      {held.length > 0 && (
+        <div className="space-y-2 px-4 py-3">
+          <p className="text-[13px] text-yellow">Défense passée, mais des changements ne sont pas commités ou poussés :</p>
+          {held.map((ev) => (
+            <div key={ev.projectId} className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate text-[13px] text-fg">
+                {ev.name} <span className="text-faint">· {ev.rel}</span>
+              </span>
+              <Button variant="danger" disabled={busy} onClick={() => archiveAnyway(ev)}>
+                Archiver quand même
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
     </Section>
   );
 }

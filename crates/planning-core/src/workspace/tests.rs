@@ -384,13 +384,13 @@ fn after_the_defense_a_clean_project_is_archived_and_an_unpushed_one_stays() {
 
     // Defense day, 17:59 in Paris: not yet.
     let before = Utc.with_ymd_and_hms(2026, 12, 10, 16, 59, 0).unwrap();
-    assert!(check_archives(&c, &cfg, &root, before, &audit_to).unwrap().is_empty());
+    assert!(check_archives(&c, &cfg, &root, false, before, &audit_to).unwrap().is_empty());
     assert!(archive_project(&c, &cfg, &root, 1, false, before, &audit_to).unwrap_err().contains("not over"));
 
     // Something not committed: left in place, reported.
     fs::write(folder.join("todo.txt"), "").unwrap();
     let next_day = Utc.with_ymd_and_hms(2026, 12, 11, 8, 0, 0).unwrap(); // the PC was off at 18:00
-    let ev = check_archives(&c, &cfg, &root, next_day, &audit_to).unwrap();
+    let ev = check_archives(&c, &cfg, &root, false, next_day, &audit_to).unwrap();
     assert_eq!((ev.len(), ev[0].state.as_str()), (1, "blocked"));
     assert!(folder.exists());
     assert!(archive_project(&c, &cfg, &root, 1, false, next_day, &audit_to).unwrap_err().contains("Unpushed"));
@@ -398,19 +398,24 @@ fn after_the_defense_a_clean_project_is_archived_and_an_unpushed_one_stays() {
     // Automatic archiving off: only said to be due.
     fs::remove_file(folder.join("todo.txt")).unwrap();
     let off = WorkspaceConfig { auto_archive: false, ..cfg.clone() };
-    let ev = check_archives(&c, &off, &root, next_day, &audit_to).unwrap();
+    let ev = check_archives(&c, &off, &root, false, next_day, &audit_to).unwrap();
     assert_eq!(ev[0].state, "due");
     assert!(folder.exists());
+    // Forced from the settings: archived even with automatic archiving off.
+    let ev = check_archives(&c, &off, &root, true, next_day, &audit_to).unwrap();
+    assert_eq!((ev[0].state.as_str(), ev[0].to.as_deref()), ("archived", Some("archive/maths/myhunter")));
+    assert_eq!(audit_lines(&audit_to).last().unwrap()["how"].as_str(), Some("forced"));
+    fs::rename(root.join("archive/maths/myhunter"), &folder).unwrap();
 
     // Clean and on: moved to archive/maths/myhunter, written to the audit log.
-    let ev = check_archives(&c, &cfg, &root, next_day, &audit_to).unwrap();
+    let ev = check_archives(&c, &cfg, &root, false, next_day, &audit_to).unwrap();
     assert_eq!((ev[0].state.as_str(), ev[0].to.as_deref()), ("archived", Some("archive/maths/myhunter")));
     assert!(!folder.exists());
     assert!(root.join("archive/maths/myhunter/main.c").exists());
     let log = audit_lines(&audit_to);
     assert_eq!((log.last().unwrap()["action"].as_str(), log.last().unwrap()["ok"].as_bool()), (Some("archive_project"), Some(true)));
     // Archived: nothing more to do, it stays listed as archived.
-    assert!(check_archives(&c, &cfg, &root, next_day, &audit_to).unwrap().is_empty());
+    assert!(check_archives(&c, &cfg, &root, false, next_day, &audit_to).unwrap().is_empty());
     let o = overview(&c, &WorkspaceConfig { root: Some("x".into()), ..cfg.clone() }, Some(&root)).unwrap();
     assert_eq!((o.local[0].project_id, o.local[0].repo.archived, o.local[0].repo.rel.as_str()), (Some(1), true, "maths/myhunter"));
 }
