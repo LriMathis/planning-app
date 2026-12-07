@@ -130,6 +130,16 @@ describe("frenchError", () => {
     );
   });
 
+  it("explains an invalid settings file", () => {
+    expect(
+      frenchError(
+        'Settings file /home/me/.config/epiplan/planning_app.json is invalid (key "earliestHour": invalid type: string "9h", expected u32): fix or delete it, it is left untouched.',
+      ),
+    ).toBe(
+      'planning_app.json est illisible (key "earliestHour": invalid type: string "9h", expected u32). Corrige-le ou supprime-le pour repartir des règles par défaut : l\'app ne l\'écrasera pas.',
+    );
+  });
+
   it("explains slots that fill in order, from the dry run or from the API", () => {
     expect(frenchError("Slots fill in order: pick a slot of the current block (2026-11-13T10:00+01:00).")).toBe(
       "Les créneaux se remplissent dans l'ordre : choisis-en un de 10:00, les suivants ouvriront ensuite.",

@@ -2,6 +2,10 @@
 // rewritten for the French interface: what happened, and what to do.
 
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [
+    /Settings file .*?([^/\\]+) is invalid \((.*)\): fix or delete it/i,
+    (m) => `${m[1]} est illisible (${m[2]}). Corrige-le ou supprime-le pour repartir des règles par défaut : l'app ne l'écrasera pas.`,
+  ],
   [/Writes are disabled/i, () => "Inscriptions désactivées : lance l'app depuis le menu, ou avec EPIPLAN_ENABLE_WRITES=1."],
   [/Write budget .* exhausted/i, () => "Limite de 5 inscriptions atteinte pour ce lancement. Relance l'app pour continuer."],
   [/Not registered to module (\S+)/i, (m) => `Inscris-toi d'abord au module ${m[1]}.`],
