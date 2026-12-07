@@ -140,3 +140,200 @@ export interface Person {
   me: boolean;
   followed: boolean;
 }
+
+/* ───────────── Moulinette and projects (planning-core mouli.rs, projects.rs) ───────────── */
+
+export interface TestCounts {
+  passed: number;
+  total: number;
+  /** One decimal; null when the run has no test (delivery error…). */
+  percent: number | null;
+  crashed: number;
+  mandatoryFailed: number;
+}
+
+export interface CodingStyle {
+  /** Errors by severity, lowercased API names: `major`, `minor`, `info`. */
+  counts: Record<string, number>;
+  penalty: number | null;
+  tooManyErrors: boolean;
+}
+
+export interface Coverage {
+  linesPercent: number | null;
+  branchesPercent: number | null;
+  linesCovered: number | null;
+  linesTotal: number | null;
+  branchesCovered: number | null;
+  branchesTotal: number | null;
+}
+
+/** One moulinette run as listed. Only the size of my group, never who is in it. */
+export interface RunSummary {
+  runId: number;
+  projectInstanceId: number | null;
+  project: string;
+  slug: string;
+  unit: string;
+  year: number | null;
+  date: string | null;
+  kind: string | null;
+  commit: string | null;
+  groupSize: number | null;
+  tests: TestCounts;
+  prerequisitesMark: number | null;
+  failureFlags: string[];
+  codingStyle: CodingStyle | null;
+  coverage: Coverage | null;
+}
+
+export interface TestView {
+  name: string;
+  passed: boolean;
+  crashed: boolean;
+  skipped: boolean;
+  mandatory: boolean;
+  comment: string | null;
+}
+
+export interface SkillView {
+  name: string;
+  passed: number;
+  total: number;
+  crashed: number;
+  mandatoryFailed: number;
+  /** Empty when the API only gives the counts. */
+  tests: TestView[];
+}
+
+export interface StyleRule {
+  severity: string;
+  rule: string;
+  count: number;
+}
+
+export interface RunDetail {
+  run: RunSummary;
+  skills: SkillView[];
+  styleRules: StyleRule[];
+  deliveryError: string | null;
+  bannedFunctions: string[];
+  poolTrace: string | null;
+  staticTrace: string | null;
+}
+
+export interface ProjectView {
+  id: number;
+  name: string;
+  unitCode: string;
+  unitName: string | null;
+  start: string | null;
+  end: string | null;
+  registrationCloses: string | null;
+  group: { size: number | null; min: number | null; max: number | null };
+  repoEnabled: boolean;
+  lastRun: RunSummary | null;
+  /** My group's repository (from `repoLink`); may name whoever created it: never saved to disk. */
+  repo: RepoLinks | null;
+}
+
+export interface RepoLinks {
+  /** https://github.com/Org/repo */
+  web: string;
+  /** git@github.com:Org/repo.git */
+  ssh: string;
+  https: string;
+  name: string;
+}
+
+export interface ActivityView {
+  name: string;
+  start: string | null;
+  end: string | null;
+  mandatory: boolean;
+  status: string | null;
+  eventId: number | null;
+}
+
+export interface FileEntry {
+  path: string;
+  mime: string | null;
+  size: number | null;
+}
+
+export interface Quota {
+  remaining: number | null;
+  total: number | null;
+  consumed: number | null;
+  lastDelivery: { commit: string | null; branch: string | null; pushed: string | null } | null;
+}
+
+export interface ProjectDetail {
+  project: ProjectView;
+  slug: string | null;
+  year: number | null;
+  description: string | null;
+  iAmLeader: boolean | null;
+  activities: ActivityView[];
+  files: FileEntry[];
+  quota: Quota | null;
+  /** Start of the defense, if the project has one. */
+  defense: string | null;
+  /** 18:00 (Paris) on the defense day: from then on the folder can go to the archive. */
+  archivableAt: string | null;
+}
+
+/** A subject file: its text, or `openable` for a PDF opened in the browser. */
+export interface ProjectFile {
+  path: string;
+  text: string | null;
+  truncated: boolean;
+  mime: string | null;
+  openable: boolean;
+  reason: string | null;
+}
+
+/* ───────────── Project folders on this computer (planning-core workspace.rs) ───────────── */
+
+export interface WorkspaceConfig {
+  /** As typed, e.g. "~/Documents/epitech"; null until chosen. */
+  root: string | null;
+  archive: string;
+  autoArchive: boolean;
+}
+
+export interface LocalProject {
+  projectId: number | null;
+  path: string;
+  /** Relative to the projects folder, or to the archive folder when archived. */
+  rel: string;
+  remote: string | null;
+  archived: boolean;
+}
+
+export interface Overview {
+  config: WorkspaceConfig;
+  /** The projects folder, expanded; null when not chosen or missing. */
+  root: string | null;
+  local: LocalProject[];
+  /** Where a project can be cloned ("" = the projects folder itself). */
+  folders: string[];
+}
+
+export interface GitState {
+  dirty: boolean;
+  upstream: boolean;
+  unpushed: number | null;
+}
+
+export interface ArchiveEvent {
+  projectId: number;
+  name: string;
+  rel: string;
+  defense: string;
+  /** archived: moved now; blocked: something is not pushed; due: automatic archiving is off. */
+  state: "archived" | "blocked" | "due";
+  git: GitState | null;
+  to: string | null;
+  error: string | null;
+}

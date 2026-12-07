@@ -89,15 +89,5 @@ pub fn open_microsoft_url(url: String) -> Result<(), String> {
     if !ALLOWED.iter().any(|p| url.starts_with(p)) {
         return Err("Adresse non autorisée.".into());
     }
-    #[cfg(target_os = "linux")]
-    let mut cmd = std::process::Command::new("xdg-open");
-    #[cfg(target_os = "macos")]
-    let mut cmd = std::process::Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut cmd = {
-        let mut c = std::process::Command::new("rundll32");
-        c.arg("url.dll,FileProtocolHandler");
-        c
-    };
-    cmd.arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    crate::open_in_browser(&url)
 }

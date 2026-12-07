@@ -9,6 +9,7 @@ import {
 import { DEFAULT_PREFS, isLinux, POPUP_STYLES, THEMES, usePrefs } from "../lib/prefs";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { TeamsSettings } from "../components/TeamsSettings";
+import { ProjectsSettings } from "../components/ProjectsSettings";
 import {
     Button,
     FieldRow,
@@ -80,6 +81,8 @@ export function Settings({ writes, toast }: Props) {
                 "planning.snapshot",
                 "planning.seenProposals",
                 "planning.reminded",
+                "planning.seenMouliRuns",
+                "planning.archiveWarned",
             ].forEach((k) => localStorage.removeItem(k));
         } catch {
             /* nothing stored */
@@ -226,6 +229,16 @@ export function Settings({ writes, toast }: Props) {
                     />
                 </FieldRow>
                 <FieldRow
+                    label="Résultats de la moulinette"
+                    hint="Un nouveau passage sur un de tes projets, avec les tests réussis."
+                >
+                    <Switch
+                        label="Résultats de la moulinette"
+                        checked={prefs.notifyMouli}
+                        onChange={(v) => setPrefs({ notifyMouli: v })}
+                    />
+                </FieldRow>
+                <FieldRow
                     label="Rappel avant une activité"
                     hint="Pour les activités où tu es inscrit, quand l'app est ouverte."
                 >
@@ -272,6 +285,8 @@ export function Settings({ writes, toast }: Props) {
             </Section>
 
             <TeamsSettings toast={toast} />
+
+            <ProjectsSettings toast={toast} />
 
             <Section title="Général">
                 <FieldRow label="Page d'ouverture">

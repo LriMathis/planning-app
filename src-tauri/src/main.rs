@@ -5,8 +5,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod autostart;
+mod mouli;
 mod reminder;
 mod teams;
+mod workspace;
 
 use std::collections::HashMap;
 use std::io::IsTerminal;
@@ -326,6 +328,22 @@ fn writes_enabled() -> bool {
     std::env::var("EPIPLAN_ENABLE_WRITES").ok().as_deref() == Some("1")
 }
 
+/// Opens an address in the default browser, as one argument (no shell). Callers check the address
+/// first: `teams::open_microsoft_url` against its list, `mouli::open_project_file` a signed link.
+fn open_in_browser(url: &str) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    let mut cmd = std::process::Command::new("xdg-open");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    cmd.arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Launched at login with `--hidden`: the window stays hidden, only the tray icon shows.
 const HIDDEN_FLAG: &str = "--hidden";
 
@@ -460,6 +478,21 @@ fn main() {
             teams::teams_auto,
             teams::teams_primary_channel,
             teams::open_microsoft_url,
+            mouli::mouli_results,
+            mouli::mouli_run,
+            mouli::mouli_history,
+            mouli::projects,
+            mouli::project_detail,
+            mouli::project_file,
+            mouli::open_project_file,
+            workspace::workspace_config,
+            workspace::set_workspace_config,
+            workspace::workspace_overview,
+            workspace::check_archives,
+            workspace::archive_project,
+            workspace::clone_project,
+            workspace::project_git,
+            workspace::open_repo,
         ])
         .setup(|app| {
             build_tray(app.handle())?;

@@ -13,10 +13,15 @@ Linux, Windows et macOS.
 - **Emplois du temps des personnes suivies** : à cocher dans Règles, puis « Planning de … » dans Semaine. Reconstitué à partir des listes d'inscrits de ton cursus et semestre (l'intranet refuse le reste).
 - **Promotions suivies** : à ajouter dans Règles, puis « Promotion 2029 » dans Semaine pour voir toutes leurs activités.
 - **Modules** : ceux qui ferment bientôt en premier.
+- **Mouli** (touche `5`) : le dernier passage de la moulinette sur chaque projet, le plus récent d'abord (tests réussis, pourcentage, erreur de livraison, compilation, plantage, coding style, couverture), avec un filtre « En échec seulement ». Un clic ouvre le détail : tests par compétence avec leur message d'erreur, coding style par règle, couverture, traces repliées. « Historique » montre tous les passages d'un projet et la courbe du pourcentage de tests. Lecture seule : l'app ne lance jamais de moulinette.
+- **Projets** (touche `6`) : projets en cours et à venir avec l'échéance, les jours restants, la taille du groupe, le dernier résultat de moulinette et leur dossier sur l'ordinateur (« Cloné dans maths/110borwein » ou « Pas sur cet ordinateur »). La fiche d'un projet donne le dépôt GitHub du groupe (ouvrir, copier l'adresse de clonage), l'état git du dossier (modifications non commitées, commits non poussés), les résultats de moulinette du projet avec leur courbe, la description, tes activités (kick-off, suivis, soutenances), les passages restants, le dernier push et les fichiers du sujet (texte affiché dans l'app, PDF ouvert dans le navigateur).
+  - **Dossier des projets** (Paramètres › Projets, `~` accepté) : Epiplan y cherche les dépôts git sur 4 niveaux de sous-dossiers (sans suivre les liens symboliques, sans entrer dans les dossiers cachés, `node_modules`, `target` ni l'archive) et reconnaît chaque projet à l'adresse de son remote `origin`, quelle que soit sa forme (SSH ou HTTPS, avec ou sans `.git`).
+  - **Cloner** : un projet absent se clone d'un bouton, en SSH (ou HTTPS), dans le dossier des projets ou un de ses sous-dossiers, sous le nom du dépôt. Le `git` du système, sans jamais demander de mot de passe (une clé SSH chargée est nécessaire), arrêté après 5 minutes.
+  - **Archiver** : à partir de 18 h le jour de la défense (dernière activité « Défense » ou « Soutenance » du projet), le dossier part dans `<dossier des projets>/archive/<même chemin>`, automatiquement si c'est activé et que tout est commité et poussé, sinon par le bouton « Archiver » (qui demande confirmation s'il reste des changements). Si l'app était fermée à 18 h, c'est fait à la vérification suivante. Les projets archivés restent listés, repliés.
 - **Règles** : mots-clés, personnes suivies, exclusions, horaires. Enregistrées dans `rules.md`, lu aussi par l'agent `/planning`.
 - **Paramètres** : 13 thèmes sombres (Tokyo Night par défaut, Catppuccin Mocha et Macchiato, Nord, Gruvbox, Dracula, Rosé Pine, GitHub Dark, One Dark, Solarized Dark, Everforest, Kanagawa, Monokai Pro) (ou celui du système), transparence (Linux), notifications, rappels, actualisation.
 - **Teams** : les derniers messages d'un canal d'équipe (page Teams), avec une notification à chaque nouveau message. Connexion Microsoft dans Paramètres › Teams (voir « Teams » plus bas), lecture seule.
-- **Notifications** : planning modifié (ajout, retrait, horaire), nouvelles propositions, rappel avant chaque activité.
+- **Notifications** : planning modifié (ajout, retrait, horaire), nouvelles propositions, nouveau résultat de moulinette (« Nouveau résultat : my_hunter — 12/20 tests (60 %) », un clic sur le message dans l'app ouvre le détail), rappel avant chaque activité.
 - **Rappels en popup** (Paramètres › Style du rappel, désactivé par défaut) : une île en haut de l'écran, une carte en haut à droite ou une carte au centre, par-dessus les autres fenêtres, au lieu d'une notification. « Tester » montre un exemple, tout comme `planning-app --preview-reminder island|card|center`, même quand l'app tourne déjà.
 - **Messages Teams en popup** (Paramètres › Teams › Style des notifications, désactivé par défaut) : les mêmes trois styles et la même fenêtre (donc les mêmes règles Hyprland), avec l'auteur, le canal, un aperçu et la couleur de la bannière d'annonce. Plusieurs messages d'un coup tiennent dans un seul popup. Un rappel d'activité affiché reste prioritaire : le message part alors en notification système.
 - **Arrière-plan** : fermer la fenêtre la cache, l'app reste dans la barre système (Ouvrir Epiplan, Actualiser, Quitter) et les notifications et rappels continuent. Lancée depuis un terminal, la fermeture quitte l'app pour rendre la main au shell. `--hidden` démarre sans fenêtre, pour le lancement à la connexion.
@@ -27,7 +32,9 @@ Linux, Windows et macOS.
 
 - Les inscriptions sont **désactivées** sauf si l'app est lancée avec `EPIPLAN_ENABLE_WRITES=1`. Chaque inscription est d'abord simulée (dry run), puis confirmée. 5 au plus par lancement (`EPIPLAN_MAX_WRITES`), toutes notées dans `audit.jsonl`.
 - Jetons dans `~/.config/epiplan/tokens.json`, lisibles par l'utilisateur seul (`0600` sous Unix).
-- Réseau : `https://my.epitech.eu/api`, et seulement si Teams est connecté `login.microsoftonline.com` et `graph.microsoft.com` (depuis Rust, jamais depuis la page). Content Security Policy stricte (aucun script externe), prototypes JS figés, permissions Tauri minimales (`core:default`, `notification:default`).
+- Moulinette et projets en lecture seule côté my.epitech.eu : uniquement des requêtes GET, aucune commande ne lance de passage.
+- Dossiers des projets : `git` est lancé sans shell, avec une adresse GitHub vérifiée (`github.com/<org>/<dépôt>`, aucun argument commençant par `-`), `GIT_TERMINAL_PROMPT=0` et SSH en mode batch. Un dossier n'est déplacé que par un renommage à l'intérieur du dossier des projets (jamais copié ni supprimé, refusé si la destination existe ou si l'archive est sur un autre disque). Chaque clonage et archivage est noté dans `audit.jsonl`. Le dépôt du groupe n'est jamais enregistré par l'interface (son nom peut contenir le login de qui l'a créé). Seule la taille du groupe est gardée (jamais les logins des autres membres), les correcteurs n'apparaissent pas.
+- Réseau : `https://my.epitech.eu/api`, et seulement si Teams est connecté `login.microsoftonline.com` et `graph.microsoft.com` (depuis Rust, jamais depuis la page). Un PDF de sujet s'ouvre dans le navigateur du système par son lien signé temporaire (S3), relu par Rust auprès de my.epitech.eu et vérifié (https, signé) : la page ne peut pas faire ouvrir une autre adresse. Content Security Policy stricte (aucun script externe), prototypes JS figés, permissions Tauri minimales (`core:default`, `notification:default`).
 - Une seule instance à la fois : un second lancement remet la fenêtre existante au premier plan (sauf avec `--hidden`). Hors lancement depuis un terminal, seul « Quitter » dans la barre système arrête l'app.
 
 ## Installer sur Linux
@@ -112,9 +119,9 @@ npx tauri build --no-bundle   # binaire seul : target/release/planning-app
 
 | Dossier | Contenu |
 |---|---|
-| `crates/planning-core` | Client my.epitech.eu, règles, conseils, écritures gardées (partagé avec le serveur MCP) |
+| `crates/planning-core` | Client my.epitech.eu, règles, conseils, écritures gardées, moulinette et projets en lecture seule (`mouli.rs`, `projects.rs`) |
 | `src-tauri` | Coque Tauri : commandes minces, plugins (notifications, instance unique, état de fenêtre), icône de la barre système |
-| `src/lib` | Logique sans interface : dates, mise en page de la grille, surveillance, erreurs, thèmes. Testée dans `logic.test.ts` |
+| `src/lib` | Logique sans interface : dates, mise en page de la grille, surveillance, erreurs, thèmes, moulinette. Testée dans `*.test.ts` |
 | `src/pages`, `src/components` | Interface |
 
 Choix du lint (`.oxlintrc.json`) : les rôles ARIA sur `<button>` (radio, switch) suivent le modèle W3C et restent autorisés.
@@ -123,6 +130,7 @@ La remise en chargement dans un effet et la dépendance `version` (déclencheur 
 ## Configuration
 
 `~/.config/epiplan/` : `planning_app.json` et `rules.md` (règles), `refused.json` (activités ignorées),
+`workspace.json` (dossier des projets, dossier d'archive, archivage automatique),
 `tokens.json` et `session.json` (connexion), `audit.jsonl` (journal). Les préférences d'affichage
 sont dans le stockage local de la fenêtre. Connexion : `epiplan login`.
 

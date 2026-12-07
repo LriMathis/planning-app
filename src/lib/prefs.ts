@@ -41,6 +41,8 @@ export interface Prefs {
   reminderPopup: PopupStyle;
   /** New posts in the followed Teams channel. */
   notifyTeams: boolean;
+  /** A new moulinette result on one of my projects. */
+  notifyMouli: boolean;
   /** New Teams posts as a popup window, like reminders ("none": system notification). */
   teamsPopupStyle: PopupStyle;
   hourStart: number;
@@ -60,6 +62,7 @@ export const DEFAULT_PREFS: Prefs = {
   leaveReminder: true,
   reminderPopup: "none",
   notifyTeams: true,
+  notifyMouli: true,
   teamsPopupStyle: "none",
   hourStart: 8,
   hourEnd: 19,
