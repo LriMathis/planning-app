@@ -341,6 +341,10 @@ fn open_in_browser(url: &str) -> Result<(), String> {
         c.arg("url.dll,FileProtocolHandler");
         c
     };
+    // XWayland is for the popups only: a browser started from here stays native Wayland.
+    if reminder::forced_x11() {
+        cmd.env_remove("GDK_BACKEND");
+    }
     cmd.arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 

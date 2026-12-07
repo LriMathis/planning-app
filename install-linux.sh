@@ -20,6 +20,7 @@ Name=Epiplan
 Comment=Rappels et notifications du planning my.epitech.eu
 Exec="$bin/$app_id"
 Icon=$app_id
+StartupWMClass=planning-app
 Terminal=false
 Categories=Office;Calendar;
 EOF

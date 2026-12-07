@@ -52,6 +52,9 @@ npm ci
 npx tauri build --bundles deb                 # puis : sudo apt install ./target/release/bundle/deb/*.deb
 ```
 
+Sans paquet ni `sudo` : `./install-linux.sh` à la place de la dernière ligne (binaire dans `~/.local/bin`,
+raccourci « Epiplan » dans le menu, comme sous Arch).
+
 L'icône de la barre système s'affiche avec l'extension « Ubuntu AppIndicators » (active par défaut sur Ubuntu).
 Sur un bureau Wayland autre que Hyprland (GNOME, KDE…), l'app passe par XWayland pour pouvoir placer ses popups,
 seulement quand un style de popup est choisi (à partir du lancement suivant) ;

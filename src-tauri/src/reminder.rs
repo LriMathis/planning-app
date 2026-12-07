@@ -336,8 +336,16 @@ pub fn prefer_x11() {
         let popups = popups_marker().exists() || std::env::args().any(|a| a == "--preview-reminder" || a == "--preview-teams");
         if wayland && !hyprland && popups && std::env::var_os("GDK_BACKEND").is_none() {
             std::env::set_var("GDK_BACKEND", "x11");
+            FORCED_X11.store(true, Ordering::Relaxed);
         }
     }
+}
+
+/// Set when `prefer_x11` chose XWayland: programs the app starts (the browser) must not inherit it.
+static FORCED_X11: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn forced_x11() -> bool {
+    FORCED_X11.load(Ordering::Relaxed)
 }
 
 #[cfg(test)]
