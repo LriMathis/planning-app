@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useCached } from "../lib/cache";
 import { EXAM_COLOR, moduleColor } from "../lib/colors";
 import { hm, longDay } from "../lib/format";
+import { reloadedSlot } from "../lib/slots";
 import { registeredTwin, twinWarning, weekRange } from "../lib/twins";
 import type { ActionResult, Conflict, EventDetail, EventView, WeekItem } from "../lib/types";
 import { Attendees } from "./Attendees";
@@ -20,8 +21,12 @@ type Props = {
   notify: (text: string) => void;
 };
 
-/** `overlaps`: registering anyway despite these activities (sent with allowOverlap). */
-type Pending = { kind: "register" | "unregister"; result: ActionResult; overlaps?: Conflict[] };
+/**
+ * A checked action waiting for my confirmation. `slot` is the one the check ran with: the one
+ * sent on confirm, whatever the selection shows. `overlaps`: registering anyway despite these
+ * activities (sent with allowOverlap).
+ */
+type Pending = { kind: "register" | "unregister"; slot: number | null; result: ActionResult; overlaps?: Conflict[] };
 
 export function statusOf(ev: EventView): { label: string; tone: "ok" | "open" | "closed" | "full" } {
   if (ev.registered) return { label: "Inscrit", tone: "ok" };
@@ -45,29 +50,36 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Preselect the first slot open to booking, and again if the chosen one was taken (or closed) meanwhile.
+  // Preselect the first slot open to booking, and again if the chosen one was taken (or closed)
+  // meanwhile. Never during a confirmation: if its slot was taken, the check is void instead.
   useEffect(() => {
     if (!detail) return;
-    setSlot((chosen) => {
-      const open = detail.slots.filter((s) => !s.taken && !s.locked);
-      return open.some((s) => s.id === chosen) ? chosen : (open[0]?.id ?? null);
-    });
-  }, [detail]);
+    const next = reloadedSlot(detail.slots, slot, pending);
+    if (next.stale) {
+      setPending(null);
+      setError("Ce créneau vient d'être pris entre-temps : choisis-en un autre.");
+    }
+    if (next.slot !== slot) setSlot(next.slot);
+    // Runs when the detail reloads or a confirmation starts or ends, not on my own clicks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, pending]);
 
   const check = async (kind: Pending["kind"]) => {
+    // The slot is frozen from here: the radios are disabled while busy and while pending.
+    const chosen = kind === "register" ? slot : null;
     setBusy(true);
     setError(null);
     try {
       const result =
-        kind === "register" ? await api.register(eventId, slot, true) : await api.unregister(eventId, true);
+        kind === "register" ? await api.register(eventId, chosen, true) : await api.unregister(eventId, true);
       const overlaps = result.conflicts ?? [];
       if (kind === "register" && !result.ok && overlaps.length > 0) {
         // Overlap only: check everything else again without it, then let me decide.
-        const again = await api.register(eventId, slot, true, true);
+        const again = await api.register(eventId, chosen, true, true);
         if (!again.ok) setError(again.error ?? "Action impossible.");
-        else setPending({ kind, result: again, overlaps });
+        else setPending({ kind, slot: chosen, result: again, overlaps });
       } else if (!result.ok) setError(result.error ?? "Action impossible.");
-      else setPending({ kind, result });
+      else setPending({ kind, slot: chosen, result });
     } catch (e) {
       setError(String(e));
     } finally {
@@ -103,6 +115,9 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
   const openSlot = detail.slots.find((s) => !s.taken && !s.locked);
   const openFrom = openSlot ? hm(openSlot.start) : null;
   const needsSlot = ev.usesSlots && slot === null;
+  /** The slot choice is frozen while an action is checked or waits for confirmation. */
+  const slotFrozen = busy || pending !== null;
+  const pendingSlot = pending?.slot != null ? detail.slots.find((s) => s.id === pending.slot) : undefined;
   const twin = registeredTwin(ev, (weekItems ?? []).map((i) => i.event));
   const fill = ev.seats.max ? Math.min(100, (ev.seats.registered / ev.seats.max) * 100) : 0;
 
@@ -112,7 +127,7 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
     try {
       const result =
         pending.kind === "register"
-          ? await api.register(ev.id, slot, false, Boolean(pending.overlaps))
+          ? await api.register(ev.id, pending.slot, false, Boolean(pending.overlaps))
           : await api.unregister(ev.id, false);
       if (!result.ok) {
         setError(result.error ?? "L'action a échoué.");
@@ -194,7 +209,7 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
         )}
 
         {ev.usesSlots && !ev.registered && ev.registrationOpen && (
-          <fieldset>
+          <fieldset disabled={slotFrozen}>
             <legend className="mb-2 text-[13px] font-medium text-fg">Choisis un créneau</legend>
             {detail.slots.length === 0 ? (
               <p className="text-[13px] text-muted">Aucun créneau publié pour l'instant.</p>
@@ -205,7 +220,9 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
                     <label
                       key={s.id}
                       title={s.locked && openFrom ? `Ouvrira quand les créneaux de ${openFrom} seront pris` : undefined}
-                      className={`flex h-8 cursor-pointer items-center justify-center rounded-md border text-[13px] transition-colors ${
+                      className={`flex h-8 items-center justify-center rounded-md border text-[13px] transition-colors ${
+                        slotFrozen ? "cursor-default" : "cursor-pointer"
+                      } ${
                         s.mine
                           ? "border-green/60 text-green"
                           : s.taken
@@ -214,7 +231,9 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
                               ? "cursor-default border-dashed border-line text-faint"
                               : slot === s.id
                                 ? "border-accent bg-accent/15 text-fg"
-                                : "border-line text-muted hover:border-line-strong hover:text-fg"
+                                : slotFrozen
+                                  ? "border-line text-faint"
+                                  : "border-line text-muted hover:border-line-strong hover:text-fg"
                       }`}
                     >
                       <input
@@ -251,6 +270,11 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
         {error && <p className="mb-3 text-[13px] text-red">{error}</p>}
         {pending ? (
           <div className="space-y-3">
+            {pendingSlot && (
+              <p className="text-[13px] text-muted">
+                Créneau vérifié : {hm(pendingSlot.start)}–{hm(pendingSlot.end)} (annule pour en changer)
+              </p>
+            )}
             {pending.overlaps ? (
               <div className="text-[13px]">
                 <p className="text-yellow">Chevauche {pending.overlaps.length > 1 ? "des activités" : "une activité"} où tu es inscrit :</p>
