@@ -72,7 +72,7 @@ function ChatIcon({ className = "size-3" }: { className?: string }) {
 }
 
 /** Avatar with a small chat badge: this is a message, not an activity. */
-function Face({ name, size, badge = "border-black" }: { name: string; size: number; badge?: string }) {
+function Face({ name, size, badge = "border-card" }: { name: string; size: number; badge?: string }) {
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <Avatar name={name} size={size} ring={false} />
@@ -128,6 +128,10 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
     const id = window.setTimeout(() => (unfolded ? setUnfolded(false) : close()), unfolded ? ISLAND_OPEN_MS : PILL_MS);
     return () => window.clearTimeout(id);
   }, [unfolded]);
+  // The window follows the pill: on X11 its transparent part would still take the clicks.
+  useEffect(() => {
+    api.foldReminder(!unfolded).catch(() => undefined);
+  }, [unfolded]);
 
   const m = messages[0];
   const many = messages.length > 1;
@@ -151,12 +155,12 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
           type="button"
           onClick={() => setUnfolded(true)}
           aria-label={many ? `${count(messages.length)} Teams. Déplier` : `${m.author} dans ${m.channel}. Déplier`}
-          className="popup-in flex h-10 w-[380px] items-center gap-2.5 rounded-full border border-line-strong bg-black pr-1.5 pl-2 text-fg"
+          className="popup-in flex h-10 w-[380px] items-center gap-2.5 rounded-full border border-line-strong bg-card pr-1.5 pl-2 text-fg"
         >
           {many ? (
             <span className="inline-flex shrink-0 -space-x-2" aria-hidden>
               {messages.slice(0, 3).map((x) => (
-                <span key={x.id} className="rounded-full border-2 border-black">
+                <span key={x.id} className="rounded-full border-2 border-card">
                   <Avatar name={x.author} size={24} ring={false} />
                 </span>
               ))}
@@ -183,7 +187,7 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
   if (many)
     return (
       <div className="flex h-full items-start justify-center pt-1">
-        <div className="popup-island w-[460px] rounded-[26px] border border-line-strong bg-black px-2 pt-3.5 pb-3 text-fg">
+        <div className="popup-island w-[460px] rounded-[26px] border border-line-strong bg-card px-2 pt-3.5 pb-3 text-fg">
           <div className="flex items-center justify-between px-3 pb-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-faint">
               <ChatIcon />
@@ -191,7 +195,7 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
             </span>
             <span className="text-xs text-faint">{channels(messages)}</span>
           </div>
-          <Rows messages={messages} />
+          <Rows messages={messages} hover="hover:bg-line" />
           <div className="px-3">{buttons("Ouvrir l'onglet Teams")}</div>
         </div>
       </div>
@@ -199,7 +203,7 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
 
   return (
     <div className="flex h-full items-start justify-center pt-1">
-      <div className="popup-island w-[440px] rounded-[26px] border border-line-strong bg-black px-5 pt-4 pb-3.5 text-fg">
+      <div className="popup-island w-[440px] rounded-[26px] border border-line-strong bg-card px-5 pt-4 pb-3.5 text-fg">
         <div className="flex items-start gap-3.5">
           <Face name={m.author} size={48} />
           <div className="min-w-0 flex-1">
@@ -362,7 +366,10 @@ function Center({ messages }: { messages: TeamsMessage[] }) {
             <Rows messages={messages} hover="hover:bg-card" />
           </div>
         ) : (
-          <p className="mt-3 line-clamp-3 rounded-[10px] border border-line bg-bg px-3.5 py-2.5 text-[13.5px] leading-normal">{m.preview}</p>
+          <div className="mt-3 rounded-[10px] border border-line bg-bg px-3.5 py-2.5">
+            {/* The clamp on the text itself: on the padded box, the next line shows in its padding. */}
+            <p className="line-clamp-3 text-[13.5px] leading-normal">{m.preview}</p>
+          </div>
         )}
         <div className="mt-auto flex w-full gap-2 pt-4">
           <button type="button" onClick={close} className="h-10 flex-1 rounded-[10px] border border-line-strong text-sm text-muted hover:text-fg">
