@@ -114,7 +114,7 @@ const PALETTE = [
   "var(--mod-pro)",
   "var(--mod-psu)",
   "var(--mod-cus)",
-  "var(--color-red)",
+  "var(--danger)",
 ];
 
 /** Colour of a person: their position in the followed list (no two of the first 8 share a colour). */

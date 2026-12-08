@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Clock, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Users, X } from "lucide-react";
 import { api } from "../lib/api";
-import { prefetch, useCached } from "../lib/cache";
-import { moduleColor } from "../lib/colors";
+import { prefetch, useCached, usePeek } from "../lib/cache";
+import { activityKind, moduleColor } from "../lib/colors";
 import {
   addDays,
   dayKey,
@@ -14,15 +15,34 @@ import {
   ymd,
 } from "../lib/format";
 import { sameName, useFollowed, type FollowedMap } from "../lib/followed";
+import { newestFirst, runTone, viewOfRun, type MouliView } from "../lib/mouli";
+import { useNow } from "../lib/now";
 import { useMySlots, withMySlot } from "../lib/slots";
 import { usePrefs } from "../lib/prefs";
 import { matchesAll } from "../lib/text";
-import type { EventView, ModuleRef, Settings, WeekItem } from "../lib/types";
+import type { Advice, EventView, ModuleRef, RunSummary, Settings, WeekItem } from "../lib/types";
 import { statusOf } from "../components/EventDialog";
-import { PlanningCalendar, type CalendarView } from "../components/PlanningCalendar";
+import { CalendarLegend, PlanningCalendar, type CalendarView } from "../components/PlanningCalendar";
+import type { Page } from "../components/Sidebar";
 import { periodOf } from "../lib/period";
 import { promotionLabel } from "../lib/promotions";
-import { Avatar, Button, Empty, ModuleTag, PeopleLine, Pill, Segmented, Select, StaleNotice, Switch } from "../components/ui";
+import {
+  Avatar,
+  Button,
+  Empty,
+  Eyebrow,
+  IconTile,
+  Kbd,
+  ModuleTag,
+  PeopleLine,
+  Pill,
+  Ring,
+  SecondaryChip,
+  Segmented,
+  Select,
+  StaleNotice,
+  Switch,
+} from "../components/ui";
 
 /** One period of the planning, as stored in the page cache. */
 function weekQuery(start: Date, span: number) {
@@ -71,6 +91,12 @@ type Props = {
   /** Show only the activities shared with this followed person (set from the sidebar or a panel). */
   focusPerson: string | null;
   onFocusPerson: (name: string | null) => void;
+  onRefresh: () => void;
+  /** My activities of the next 4 weeks (from the watcher), for "Prochaine activité". */
+  upcoming: WeekItem[];
+  onPage: (p: Page) => void;
+  /** Opens a moulinette run in the Mouli page (null: its list). */
+  onMouli: (view: MouliView | null) => void;
 };
 
 const overlaps = (a: { start: string; end: string }, b: { start: string; end: string }) =>
@@ -90,7 +116,7 @@ function useMedia(query: string) {
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-export function Week({ settings, myCursus, version, start, onStart, span, onSpan, onOpen, focusPerson, onFocusPerson }: Props) {
+export function Week({ settings, myCursus, version, start, onStart, span, onSpan, onOpen, focusPerson, onFocusPerson, onRefresh, upcoming, onPage, onMouli }: Props) {
   const phone = useMedia("(max-width: 767px)");
   const period = periodOf(start, span, phone);
 
@@ -146,7 +172,10 @@ export function Week({ settings, myCursus, version, start, onStart, span, onSpan
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((t instanceof HTMLInputElement && !["checkbox", "radio"].includes(t.type)) || t instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Arrows move between tabs (period, status); a select's open list takes every key.
+      if (t instanceof Element && t.closest('[role="listbox"], [role="menu"]')) return;
+      if (t instanceof Element && t.closest('[role="tablist"]') && e.key.startsWith("Arrow")) return;
       if (document.querySelector('[role="dialog"]')) return;
       if (e.key === "ArrowLeft") onStart(period.step(-1));
       else if (e.key === "ArrowRight") onStart(period.step(1));
@@ -207,197 +236,205 @@ export function Week({ settings, myCursus, version, start, onStart, span, onSpan
   const proposals = visible.filter((i) => !i.event.registered && i.rule.recommended).length;
   const withFollowedCount = visible.filter((i) => people[i.event.id]).length;
 
+  const title = span === 7 ? `Semaine ${isoWeek(start)}` : period.label;
+  const range = span === 7 ? rangeLabel(start, span) : span === 30 ? "Tout le mois" : rangeLabel(start, span);
+
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-end justify-between gap-4 px-4 pt-5 pb-4 sm:px-5 lg:px-8 lg:pt-8">
-        <div>
-          <h1 className="text-[22px] font-medium tracking-tight text-fg">{period.label}</h1>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {span === 7 ? `Semaine ${isoWeek(start)}, ${rangeLabel(start, span)}` : span === 30 ? "Tout le mois" : rangeLabel(start, span)}
+    <div className="flex flex-col gap-4 px-4 py-4 md:px-1 md:py-1">
+      <header className="flex flex-wrap items-center gap-3 px-1">
+        <div className="min-w-0 flex-1 basis-64">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-fg">{title}</h1>
+          <p className="text-muted">
+            <span className="first-letter:uppercase">{range}</span>
             {who
-              ? items && !tooLong && `. ${items.length} activité${items.length > 1 ? "s" : ""} de ${who} dans ton cursus, dont ${mine.length} avec toi.`
+              ? items && !tooLong && ` · ${items.length} activité${items.length > 1 ? "s" : ""} de ${who} dans ton cursus, dont ${mine.length} avec toi`
               : promo
-                ? items && `. ${owner} : ${items.length} activité${items.length > 1 ? "s" : ""}, dont ${mine.length} avec toi.`
-              : items && (
-                  <>
-                    {`. ${mine.length} inscrite${mine.length > 1 ? "s" : ""}, ${proposals} proposée${proposals > 1 ? "s" : ""}`}
-                    {withFollowedCount > 0 && `, ${withFollowedCount} avec des personnes que tu suis`}.
-                  </>
-                )}
+                ? items && ` · ${owner} : ${items.length} activité${items.length > 1 ? "s" : ""}, dont ${mine.length} avec toi`
+                : items && (
+                    <>
+                      {` · ${mine.length} inscription${mine.length > 1 ? "s" : ""}, ${proposals} proposée${proposals > 1 ? "s" : ""}`}
+                      {withFollowedCount > 0 && `, ${withFollowedCount} avec des personnes que tu suis`}
+                    </>
+                  )}
           </p>
           {focusPerson && (
-            <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-line-strong bg-card py-0.5 pr-1 pl-0.5 text-[13px] text-fg">
-              <Avatar name={focusPerson} size={22} ring={false} />
+            <p className="mt-2 inline-flex h-8 items-center gap-2 rounded-full bg-accent-soft py-0.5 pr-1 pl-1 text-[13px] font-semibold text-fg">
+              <Avatar name={focusPerson} size={24} ring={false} />
               Avec {focusPerson}
               <button
                 type="button"
                 onClick={() => onFocusPerson(null)}
                 aria-label={`Ne plus filtrer sur ${focusPerson}`}
-                className="grid size-5 place-items-center rounded-full text-faint hover:bg-line hover:text-fg"
+                className="grid size-6 place-items-center rounded-full text-fg-2 hover:bg-card-3 hover:text-fg"
               >
-                ✕
+                <X className="size-3.5" aria-hidden />
               </button>
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {shown.length + promos.length > 0 && (
-            <Select
-              label="Planning affiché"
-              value={who ? `person:${who}` : promo ? `promo:${promo}` : ""}
-              options={[
-                { value: "", label: "Mon planning" },
-                ...shown.map((n) => ({ value: `person:${n}`, label: `Planning de ${n}` })),
-                ...promos.map((p) => ({ value: `promo:${p}`, label: promotionLabel(p, myCursus) })),
-              ]}
-              onChange={setSelected}
-            />
-          )}
-          <Segmented label="Période" value={span} options={SPANS} onChange={onSpan} />
-          <div className="flex items-center">
-            <Button title="Période précédente (←)" onClick={() => onStart(period.step(-1))}>
-              ‹
-            </Button>
-            <Button variant="outline" onClick={() => onStart(upcomingMonday())} title="Semaine en cours, ou la suivante le week-end (T)">
-              Aujourd'hui
-            </Button>
-            <Button title="Période suivante (→)" onClick={() => onStart(period.step(1))}>
-              ›
-            </Button>
-          </div>
+        <Segmented label="Période" value={span} options={SPANS} onChange={onSpan} />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" iconOnly title="Période précédente (←)" onClick={() => onStart(period.step(-1))}>
+            <ChevronLeft className="size-[18px]" />
+          </Button>
+          <Button variant="outline" onClick={() => onStart(upcomingMonday())} title="Semaine en cours, ou la suivante le week-end (T)">
+            Aujourd'hui
+          </Button>
+          <Button variant="outline" iconOnly title="Période suivante (→)" onClick={() => onStart(period.step(1))}>
+            <ChevronRight className="size-[18px]" />
+          </Button>
         </div>
+        <Button variant="primary" onClick={onRefresh} title="Actualiser (Ctrl R)">
+          <RefreshCw className="size-4" />
+          Actualiser
+        </Button>
       </header>
 
-      <div className="border-b border-line px-4 pb-3 sm:px-5 lg:px-8">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 px-1">
+        <label className="flex h-11 min-w-0 flex-1 basis-56 items-center gap-2 rounded-[14px] bg-card-2 px-3 text-muted focus-within:ring-2 focus-within:ring-focus">
+          <Search className="size-4 shrink-0" aria-hidden />
           <input
             ref={search}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), setQuery(""))}
-            placeholder="Rechercher une activité ou un module  /"
+            placeholder="Rechercher une activité ou un module…"
             aria-label="Rechercher dans la période"
-            className="h-8 min-w-0 flex-1 basis-56 rounded-md border border-line bg-card/50 px-3 text-[13px] text-fg outline-none focus:border-accent"
+            className="min-w-0 flex-1 bg-transparent text-fg outline-none focus-visible:outline-none"
           />
-          <Segmented label="Statut" value={status} options={[...STATUS]} onChange={setStatus} />
-          <Button
-            variant="outline"
-            onClick={() => setShowFilters((s) => !s)}
-            title="Filtres avancés (F)"
-            className={activeFilters ? "border-accent/60 text-accent" : ""}
-          >
-            Filtres{activeFilters ? ` (${activeFilters})` : ""}
-          </Button>
-        </div>
+          <Kbd>/</Kbd>
+        </label>
+        {shown.length + promos.length > 0 && (
+          <Select
+            label="Planning affiché"
+            value={who ? `person:${who}` : promo ? `promo:${promo}` : ""}
+            options={[
+              { value: "", label: "Mon planning" },
+              ...shown.map((n) => ({ value: `person:${n}`, label: `Planning de ${n}` })),
+              ...promos.map((p) => ({ value: `promo:${p}`, label: promotionLabel(p, myCursus) })),
+            ]}
+            onChange={setSelected}
+          />
+        )}
+        <Segmented label="Statut" value={status} options={[...STATUS]} onChange={setStatus} />
+        <Button variant={activeFilters ? "accent" : "neutral"} onClick={() => setShowFilters((s) => !s)} title="Filtres avancés (F)">
+          <SlidersHorizontal className="size-4" />
+          Filtres{activeFilters ? ` (${activeFilters})` : ""}
+        </Button>
+      </div>
 
-        {showFilters && (
-          <div className="mt-3 grid gap-4 rounded-lg border border-line bg-card/50 p-4 text-[13px] sm:grid-cols-[2fr_1fr]">
+      {showFilters && (
+        <div className="grid gap-5 rounded-[20px] bg-card p-5 sm:grid-cols-[2fr_1fr]">
+          <fieldset>
+            <legend className="mb-3 text-base font-bold text-fg">Modules</legend>
+            {modules.length === 0 && <p className="text-muted">Aucune activité sur cette période.</p>}
+            <div className="flex flex-wrap gap-2">
+              {modules.map((m: ModuleRef) => {
+                const on = adv.modules.includes(m.code);
+                return (
+                  <button
+                    key={m.code}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setAdv((a) => ({ ...a, modules: toggle(a.modules, m.code) }))}
+                    className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-[13px] font-medium transition-colors ${
+                      on ? "bg-accent text-accent-foreground" : "bg-card-2 text-fg-2 hover:bg-card-3"
+                    }`}
+                    title={m.name}
+                  >
+                    <span className="size-2 rounded-full" style={{ background: moduleColor(m.code) }} />
+                    {m.name.replace(/^[A-Z]\d+ - /, "")}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <div className="space-y-4">
             <fieldset>
-              <legend className="mb-2 font-medium text-fg">Modules</legend>
-              {modules.length === 0 && <p className="text-faint">Aucune activité sur cette période.</p>}
-              <div className="flex flex-wrap gap-1.5">
-                {modules.map((m: ModuleRef) => {
-                  const on = adv.modules.includes(m.code);
+              <legend className="mb-3 text-base font-bold text-fg">Moment</legend>
+              <div className="flex flex-wrap gap-2">
+                {MOMENTS.map((m) => {
+                  const on = adv.moments.includes(m.key);
                   return (
                     <button
-                      key={m.code}
+                      key={m.key}
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setAdv((a) => ({ ...a, modules: toggle(a.modules, m.code) }))}
-                      className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 transition-colors ${
-                        on ? "border-accent/60 bg-accent/10 text-fg" : "border-line text-muted hover:border-line-strong"
+                      onClick={() => setAdv((a) => ({ ...a, moments: toggle(a.moments, m.key) }))}
+                      className={`h-8 rounded-full px-3 text-[13px] font-medium transition-colors ${
+                        on ? "bg-accent text-accent-foreground" : "bg-card-2 text-fg-2 hover:bg-card-3"
                       }`}
-                      title={m.name}
                     >
-                      <span className="size-2 rounded-[3px]" style={{ background: moduleColor(m.code) }} />
-                      {m.name.replace(/^[A-Z]\d+ - /, "")}
+                      {m.label}
                     </button>
                   );
                 })}
               </div>
             </fieldset>
-            <div className="space-y-3">
-              <fieldset>
-                <legend className="mb-2 font-medium text-fg">Moment</legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {MOMENTS.map((m) => {
-                    const on = adv.moments.includes(m.key);
-                    return (
-                      <button
-                        key={m.key}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setAdv((a) => ({ ...a, moments: toggle(a.moments, m.key) }))}
-                        className={`h-7 rounded-md border px-2.5 transition-colors ${
-                          on ? "border-accent/60 bg-accent/10 text-fg" : "border-line text-muted hover:border-line-strong"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-              {(
-                [
-                  ["withFollowed", "Avec des personnes que je suis"],
-                  ["examsOnly", "Examens seulement"],
-                  ["freeSeats", "Places disponibles"],
-                  ["hideExcluded", "Masquer ce que mes règles excluent"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between gap-3 text-muted">
-                  {label}
-                  <Switch label={label} checked={adv[key]} onChange={(v) => setAdv((a) => ({ ...a, [key]: v }))} />
-                </label>
-              ))}
-              {activeFilters > 0 && (
-                <button type="button" onClick={() => setAdv(NO_FILTERS)} className="text-xs text-accent hover:underline">
-                  Réinitialiser les filtres
-                </button>
-              )}
-            </div>
+            {(
+              [
+                ["withFollowed", "Avec des personnes que je suis"],
+                ["examsOnly", "Examens seulement"],
+                ["freeSeats", "Places disponibles"],
+                ["hideExcluded", "Masquer ce que mes règles excluent"],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key} className="flex items-center justify-between gap-3 text-fg-2">
+                <span aria-hidden>{label}</span>
+                <Switch label={label} checked={adv[key]} onChange={(v) => setAdv((a) => ({ ...a, [key]: v }))} />
+              </div>
+            ))}
+            {activeFilters > 0 && (
+              <button type="button" onClick={() => setAdv(NO_FILTERS)} className="text-[13px] font-semibold text-accent-soft-foreground hover:underline">
+                Réinitialiser les filtres
+              </button>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      <div className={`min-h-0 flex-1 ${period.view === "list" ? "overflow-y-auto" : "flex flex-col"}`}>
-        {items && error && (
-          <div className="px-4 sm:px-5 lg:px-8">
-            <StaleNotice error={error} savedAt={savedAt} />
-          </div>
-        )}
-        {tooLong && <Empty title={`Le planning de ${who} se lit au plus sur un mois`} text="Choisis Semaine, 2 sem. ou Mois." />}
-        {!tooLong && error && !items && <Empty title="Le planning n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} />}
-        {!tooLong && !error && !items && (
-          <Empty
-            title={who ? `Reconstitution du planning de ${who}…` : promo ? `Chargement : ${owner}…` : "Chargement du planning…"}
-            text={who ? "Lecture des listes d'inscrits : quelques secondes la première fois." : undefined}
-          />
-        )}
-        {items && !tooLong &&
-          (period.view === "list" ? (
-            <Agenda items={visible} people={people} conflicts={conflicts} onOpen={onOpen} />
-          ) : (
-            <Grid
-              view={period.view}
-              date={period.date}
-              items={visible}
-              settings={settings}
-              people={people}
-              conflicts={conflicts}
-              onOpen={onOpen}
-              owner={owner}
-              onWeek={(monday) => {
-                onSpan(7);
-                onStart(monday);
-              }}
+      {items && error && <StaleNotice error={error} savedAt={savedAt} />}
+
+      <div className="flex flex-wrap items-start gap-4">
+        <section aria-label="Calendrier" className="min-w-0 flex-[999_1_640px] rounded-[20px] bg-card p-4">
+          {tooLong && <Empty title={`Le planning de ${who} se lit au plus sur un mois`} text="Choisis Semaine, 2 sem. ou Mois." />}
+          {!tooLong && error && !items && <Empty title="Le planning n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} />}
+          {!tooLong && !error && !items && (
+            <Empty
+              title={who ? `Reconstitution du planning de ${who}…` : promo ? `Chargement : ${owner}…` : "Chargement du planning…"}
+              text={who ? "Lecture des listes d'inscrits : quelques secondes la première fois." : undefined}
             />
-          ))}
-      </div>
+          )}
+          {items &&
+            !tooLong &&
+            (period.view === "list" ? (
+              <Agenda items={visible} people={people} conflicts={conflicts} onOpen={onOpen} />
+            ) : (
+              <Grid
+                view={period.view}
+                date={period.date}
+                items={visible}
+                settings={settings}
+                people={people}
+                conflicts={conflicts}
+                onOpen={onOpen}
+                owner={owner}
+                onWeek={(monday) => {
+                  onSpan(7);
+                  onStart(monday);
+                }}
+              />
+            ))}
+          {items && !tooLong && <CalendarLegend anyFollowed={withFollowedCount > 0} />}
+        </section>
 
-      {items && <Legend items={visible} anyFollowed={withFollowedCount > 0} />}
+        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+          <NextActivity upcoming={upcoming} onOpen={onOpen} />
+          <Proposals version={version} onOpen={onOpen} onAll={() => onPage("inbox")} />
+          <LastRun onMouli={onMouli} />
+        </aside>
+      </div>
     </div>
   );
 }
@@ -433,20 +470,18 @@ function Grid({
   const weekend = !settings.noWeekends || items.some((i) => [0, 6].includes(new Date(i.event.start).getDay()));
 
   return (
-    <div className="min-h-0 flex-1 px-4 pt-3 pb-4 sm:px-5 lg:px-8">
-      <PlanningCalendar
-        view={view}
-        date={date}
-        items={items}
-        people={people}
-        conflicts={conflicts}
-        hours={[first, Math.min(24, last)]}
-        weekend={weekend}
-        onOpen={onOpen}
-        onWeek={onWeek}
-        owner={owner}
-      />
-    </div>
+    <PlanningCalendar
+      view={view}
+      date={date}
+      items={items}
+      people={people}
+      conflicts={conflicts}
+      hours={[first, Math.min(24, last)]}
+      weekend={weekend}
+      onOpen={onOpen}
+      onWeek={onWeek}
+      owner={owner}
+    />
   );
 }
 
@@ -472,80 +507,181 @@ function Agenda({
   if (days.length === 0) return <Empty title="Rien sur cette période" text="Change de filtre ou avance d'une période avec →." />;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-4 sm:px-8">
-      {days.map(([day, list]) => {
-        return (
-          <section key={day} className="grid grid-cols-[4.5rem_1fr] gap-3 sm:grid-cols-[5.5rem_1fr] sm:gap-4 border-b border-line py-4 last:border-0">
-            <div>
-              <p className="text-[13px] font-medium text-fg">{longDay(day + "T12:00").split(" ").slice(0, 2).join(" ")}</p>
-              <p className="text-xs text-faint">{longDay(day + "T12:00").split(" ").slice(2).join(" ")}</p>
-            </div>
-            <div className="space-y-1">
-              {list
-                .sort((a, b) => a.event.start.localeCompare(b.event.start))
-                .map(({ event: ev, rule }) => {
-                  const status = statusOf(ev);
-                  return (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      onClick={() => onOpen(ev.id)}
-                      className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 sm:grid-cols-[6.5rem_1fr_auto] rounded-md px-2 py-1.5 text-left hover:bg-line/60"
-                    >
-                      <span className="col-span-2 text-[13px] text-muted sm:col-span-1">
-                        {hm(ev.start)}–{hm(ev.end)}
+    <div className="divide-y divide-line">
+      {days.map(([day, list]) => (
+        <section key={day} className="grid grid-cols-[4.5rem_1fr] gap-3 py-3 first:pt-0 last:pb-0 sm:grid-cols-[6rem_1fr] sm:gap-4">
+          <div className="pt-2">
+            <p className="font-semibold text-fg">{longDay(day + "T12:00").split(" ").slice(0, 2).join(" ")}</p>
+            <p className="text-xs text-muted">{longDay(day + "T12:00").split(" ").slice(2).join(" ")}</p>
+          </div>
+          <div className="space-y-1">
+            {list
+              .sort((a, b) => a.event.start.localeCompare(b.event.start))
+              .map(({ event: ev, rule }) => {
+                const status = statusOf(ev);
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => onOpen(ev.id)}
+                    className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 rounded-[12px] px-3 py-2 text-left transition-colors hover:bg-card-2 sm:grid-cols-[7rem_1fr_auto]"
+                  >
+                    <span className="tnum col-span-2 text-[13px] text-muted sm:col-span-1">
+                      {hm(ev.start)} – {hm(ev.end)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-fg">
+                        {ev.isExam && <span className="mr-1 text-danger-soft-foreground">Examen</span>}
+                        {ev.title}
                       </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] text-fg">
-                          {ev.isExam && <span className="mr-1 text-red">Examen</span>}
-                          {ev.title}
-                        </span>
-                        <span className="flex items-center gap-3">
-                          <ModuleTag code={ev.module.code} />
-                          {rule.recommended && !ev.registered && <span className="text-xs text-accent">proposée</span>}
-                          {conflicts(ev) && <span className="text-xs text-yellow">chevauche une inscription</span>}
-                          {people[ev.id] && <PeopleLine names={people[ev.id]} size={16} className="text-xs font-medium text-fg" />}
-                        </span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <ModuleTag code={ev.module.code} />
+                        {rule.recommended && !ev.registered && <span className="text-xs font-semibold text-secondary-soft-foreground">proposée</span>}
+                        {conflicts(ev) && <span className="text-xs font-semibold text-warning-soft-foreground">chevauche une inscription</span>}
+                        {people[ev.id] && <PeopleLine names={people[ev.id]} size={16} className="text-xs font-medium text-fg" />}
                       </span>
-                      <Pill tone={status.tone}>{status.label}</Pill>
-                    </button>
-                  );
-                })}
-            </div>
-          </section>
-        );
-      })}
+                    </span>
+                    <Pill tone={status.tone}>{status.label}</Pill>
+                  </button>
+                );
+              })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
 
-/* ───────────────────────── Legend ───────────────────────── */
+/* ───────────────────────── Side cards ───────────────────────── */
 
-function Legend({ items, anyFollowed }: { items: WeekItem[]; anyFollowed: boolean }) {
-  const families = [...new Map(items.map((i) => [i.event.module.code, i.event.module])).values()].sort((a, b) =>
-    a.code.localeCompare(b.code),
+/** "dans 25 min", "dans 3 h", "demain", "en cours". */
+function untilLabel(start: string, end: string, now: Date) {
+  const s = Date.parse(start);
+  if (s <= now.getTime()) return Date.parse(end) > now.getTime() ? "en cours" : "terminée";
+  const min = Math.round((s - now.getTime()) / 60_000);
+  if (min < 60) return `dans ${min} min`;
+  if (min < 24 * 60 && dayKey(start) === ymd(now)) return `dans ${Math.round(min / 60)} h`;
+  const days = Math.round((Date.parse(`${dayKey(start)}T12:00`) - Date.parse(`${ymd(now)}T12:00`)) / 86_400_000);
+  return days === 1 ? "demain" : `dans ${days} jours`;
+}
+
+/** My next registered activity (from the watcher's 4 weeks). */
+function NextActivity({ upcoming, onOpen }: { upcoming: WeekItem[]; onOpen: (id: number) => void }) {
+  const now = useNow();
+  const next = useMemo(
+    () =>
+      upcoming
+        .filter((i) => i.event.registered && Date.parse(i.event.end) > now.getTime())
+        .sort((a, b) => a.event.start.localeCompare(b.event.start))[0]?.event,
+    [upcoming, now],
   );
-  if (families.length === 0) return null;
+  if (!next) return null;
+  const label = untilLabel(next.start, next.end, now);
+  const soon = label === "en cours" || label.endsWith("min");
   return (
-    <footer className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line px-5 py-2.5 text-xs text-muted lg:px-8">
-      <span className="flex items-center gap-1.5">
-        <span className="h-3 w-4 rounded-[3px] border-l-[3px] border-blue bg-blue/20" /> inscrite
-      </span>
-      <span className="flex items-center gap-1.5">
-        <span className="h-3 w-4 rounded-[3px] border border-dashed border-blue" /> proposée
-      </span>
-      {anyFollowed && (
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-4 rounded-[3px] ring-1 ring-accent" /> avec des personnes que tu suis
+    <section aria-label="Prochaine activité" className="flex flex-col gap-3 rounded-[20px] bg-card p-5">
+      <div className="flex items-center justify-between gap-3">
+        <Eyebrow>Prochaine activité</Eyebrow>
+        <Pill tone={label === "en cours" ? "ok" : soon ? "warn" : "open"}>{label}</Pill>
+      </div>
+      <h2 className="text-xl leading-snug font-bold tracking-tight text-fg">
+        {next.isExam && <span className="mr-1.5 text-danger-soft-foreground">Examen</span>}
+        {next.title}
+      </h2>
+      <div className="flex flex-col gap-1.5 text-fg-2">
+        <span className="flex items-center gap-2">
+          <Clock className="size-4 shrink-0 text-muted" aria-hidden />
+          <span className="tnum">
+            {longDay(next.start)} · {hm(next.start)} – {hm(next.end)}
+          </span>
         </span>
+        <span className="flex min-w-0 items-center gap-2">
+          <Layers className="size-4 shrink-0 text-muted" aria-hidden />
+          <span className="truncate">{next.module.name.replace(/^[A-Z]\d+ - /, "")}</span>
+        </span>
+        {next.seats.max !== null && (
+          <span className="flex items-center gap-2">
+            <Users className="size-4 shrink-0 text-muted" aria-hidden />
+            <span className="tnum">
+              {next.seats.registered} inscrits sur {next.seats.max}
+            </span>
+          </span>
+        )}
+      </div>
+      <Button variant="neutral" onClick={() => onOpen(next.id)} className="w-full">
+        Détails
+      </Button>
+    </section>
+  );
+}
+
+/** The first proposals of my rules (already loaded by the watcher or Propositions). */
+function Proposals({ version, onOpen, onAll }: { version: number; onOpen: (id: number) => void; onAll: () => void }) {
+  const advice = usePeek<Advice>(`advice:${ymd(useNow())}`);
+  const [refused, setRefused] = useState<number[]>([]);
+  useEffect(() => {
+    api.getRefused().then(setRefused).catch(() => setRefused([]));
+  }, [version]);
+  const picks = (advice?.picks ?? []).filter((p) => !refused.includes(p.ev.id));
+  if (!advice) return null;
+  return (
+    <section aria-label="Propositions" className="flex flex-col rounded-[20px] bg-card p-5">
+      <div className="flex items-center justify-between pb-2">
+        <h2 className="text-base font-bold text-fg">Propositions</h2>
+        <button type="button" onClick={onAll} className="text-[13px] font-semibold text-accent-soft-foreground hover:underline">
+          Tout voir
+        </button>
+      </div>
+      {picks.length === 0 ? (
+        <p className="py-2 text-[13px] text-muted">Rien à proposer pour l'instant.</p>
+      ) : (
+        <div className="divide-y divide-line">
+          {picks.slice(0, 3).map((p) => {
+            const kind = activityKind(p.ev, true);
+            return (
+              <button key={p.ev.id} type="button" onClick={() => onOpen(p.ev.id)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                <IconTile tone={kind === "exam" ? "danger" : kind === "defense" ? "warning" : "secondary"}>
+                  <Sparkles />
+                </IconTile>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-fg hover:underline">{p.ev.title}</span>
+                  <span className="tnum block text-xs text-muted">
+                    {longDay(p.ev.start).split(" ").slice(0, 2).join(" ")} · {hm(p.ev.start)}
+                  </span>
+                </span>
+                {p.reasons[0] && <SecondaryChip>{p.reasons[0].length > 18 ? `${p.reasons[0].slice(0, 17)}…` : p.reasons[0]}</SecondaryChip>}
+              </button>
+            );
+          })}
+        </div>
       )}
-      <span className="h-3 w-px bg-line-strong max-lg:hidden" />
-      {families.map((m) => (
-        <span key={m.code} className="flex items-center gap-1.5 max-lg:hidden" title={m.code}>
-          <span className="size-2 rounded-[3px]" style={{ background: moduleColor(m.code) }} />
-          {m.name.replace(/^[A-Z]\d+ - /, "")}
+    </section>
+  );
+}
+
+/** The newest moulinette run, as a ring. */
+function LastRun({ onMouli }: { onMouli: (view: MouliView | null) => void }) {
+  const runs = usePeek<RunSummary[]>("mouli:results");
+  const run = runs && newestFirst(runs)[0];
+  if (!run) return null;
+  const tone = runTone(run);
+  const pct = run.tests.percent;
+  return (
+    <button type="button" onClick={() => onMouli(viewOfRun(run))} className="flex items-center gap-4 rounded-[20px] bg-card p-5 text-left transition-colors hover:bg-card-2">
+      <Ring
+        percent={pct}
+        tone={tone === "ok" ? "success" : tone === "partial" ? "warning" : "danger"}
+        label={pct === null ? "Aucun test" : `${Math.round(pct)} % des tests réussis`}
+        center={pct === null ? "—" : `${Math.round(pct)}%`}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <Eyebrow>Dernière mouli</Eyebrow>
+        <span className="truncate text-base font-bold text-fg">{run.project}</span>
+        <span className="tnum text-[13px] text-fg-2">
+          {run.tests.total > 0 ? `${run.tests.passed} / ${run.tests.total} tests` : "aucun test"}
+          {run.date && ` · ${longDay(run.date).split(" ").slice(0, 3).join(" ").toLowerCase()}`}
         </span>
-      ))}
-    </footer>
+      </span>
+    </button>
   );
 }

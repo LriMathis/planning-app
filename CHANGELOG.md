@@ -2,6 +2,10 @@
 
 ## Non publié
 
+- **Nouvelle apparence**, dans le style HeroUI : fond noir, cartes arrondies, menu latéral en carte avec l'onglet actif en bleu et des compteurs (propositions, messages Teams non lus), boutons et champs de 44 px, onglets segmentés, chips en pilule, anneaux et barres de progression. Police Inter embarquée. Nouveau thème « HeroUI » par défaut ; les autres thèmes restent au choix (ceux qui avaient gardé Tokyo Night par défaut passent une fois à HeroUI).
+- **Semaine** : grille faite maison (plus de SVAR) : bleu inscrit, violet pointillé proposé, orange défense, rouge examen. À côté : prochaine activité, premières propositions et dernier passage de la moulinette.
+- **Mouli** : le dernier passage en grand (anneau, barres par compétence, courbe de progression), les autres en cartes ; filtre « Tous / En échec » en onglets.
+- Popups de rappel et Teams, fiche d'activité et `Ctrl K` dans le même style.
 - **Connexion intégrée** : bouton « Se connecter à myEpitech » au premier lancement, qui ouvre une fenêtre my.epitech.eu et se ferme une fois connecté. Les outils Python epiplan (`epiplan login`, `epilogin.py`) ne sont plus nécessaires ; `tokens.json` reste partagé avec eux.
 - Session expirée : reconnexion dans une fenêtre cachée avec la session Microsoft gardée ; sinon retour à l'écran de connexion, avec une notification si l'app est en arrière-plan.
 - Paramètres › Compte : se reconnecter, se déconnecter.

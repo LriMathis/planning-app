@@ -3,7 +3,8 @@ import { api, type TeamsPost, type TeamsStatus } from "../lib/api";
 import { useCached } from "../lib/cache";
 import { renderMarkdown } from "../lib/markdown";
 import { bannerColorOf, postDate, teamsReady } from "../lib/teams";
-import { Avatar, Button, Empty, PageHeader, StaleNotice } from "../components/ui";
+import { ChevronDown, ExternalLink, MessageSquare, MessageSquareOff, Settings, TriangleAlert } from "lucide-react";
+import { Avatar, Button, Empty, PageHeader, Pill, StaleNotice } from "../components/ui";
 
 type Props = { version: number; onSettings: () => void };
 
@@ -19,86 +20,67 @@ function dayTitle(iso: string) {
 }
 const dayOf = (iso: string) => new Date(iso).toDateString();
 
-const EXTERNAL_ICON = "M13 3h8v8M21 3l-9 9M19 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
-const CHEVRON = "M6 9l6 6 6-6";
-
-function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d={d} />
-    </svg>
-  );
-}
-
 function Post({ p, fresh }: { p: TeamsPost; fresh: boolean }) {
   const long = p.text.length > FOLD_AT;
   const [open, setOpen] = useState(!long);
   const openLink = (url: string) => api.openMicrosoftUrl(url);
 
   return (
-    <article className={`relative overflow-hidden rounded-lg transition-colors ${fresh ? "bg-accent/[0.07]" : "hover:bg-line/50"}`}>
-      {fresh && <span className="absolute top-4 bottom-4 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
+    <article className={`relative overflow-hidden transition-colors ${fresh ? "bg-accent-soft/40" : ""}`}>
+      {fresh && <span className="absolute top-5 bottom-5 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
       {/* Only Teams' own pre-generated colour banners (e.g. the Bingo one): a real uploaded photo
           can't be shown (needs admin-gated Graph access), so a message with one gets no banner at
           all rather than a placeholder — see bannerImageUrl in lib/api.ts for why. */}
       {p.bannerColor && (
         <div
-          className="flex items-center px-4 py-3 text-[15px] font-semibold text-white"
+          className="mx-4 mt-4 flex items-center rounded-[14px] px-4 py-3 text-[15px] font-bold text-white"
           style={{ background: `linear-gradient(135deg, ${bannerColorOf(p.bannerColor)}, color-mix(in srgb, ${bannerColorOf(p.bannerColor)} 70%, black))` }}
         >
           {p.bannerTitle}
         </div>
       )}
-      <div className="flex gap-3 px-3 py-3.5">
-        <Avatar name={p.author} size={34} ring={false} />
+      <div className="flex gap-3 px-4 py-4">
+        <Avatar name={p.author} size={40} ring={false} />
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[13px] font-semibold text-fg">{p.author}</span>
-            <span className="text-xs text-faint">{postDate(p.created)}</span>
-            {p.channel && <span className="rounded-full border border-line px-1.5 py-0.5 text-[11px] text-faint">{p.channel}</span>}
-            {fresh && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-accent">
-                <span className="size-1.5 rounded-full bg-current" />
-                Nouveau
-              </span>
-            )}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-semibold text-fg">{p.author}</span>
+            <span className="text-xs text-muted">{postDate(p.created)}</span>
+            {p.channel && <Pill tone="closed">{p.channel}</Pill>}
+            {fresh && <Pill tone="open">Nouveau</Pill>}
           </p>
-          {p.subject && <p className="mt-1 font-medium text-fg">{p.subject}</p>}
+          {p.subject && <p className="mt-1.5 text-base font-bold text-fg">{p.subject}</p>}
           <div
-            className={`mt-1 max-w-prose space-y-2 overflow-hidden text-[13px] leading-relaxed text-muted [&_a]:break-words [&_li]:marker:text-faint ${open ? "" : "max-h-28"}`}
+            className={`mt-1.5 max-w-prose space-y-2 overflow-hidden leading-relaxed text-fg-2 [&_a]:break-words [&_a]:text-accent-soft-foreground [&_li]:marker:text-muted ${open ? "" : "max-h-28"}`}
             style={open ? undefined : { maskImage: "linear-gradient(to bottom, black 65%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, black 65%, transparent)" }}
           >
             {renderMarkdown(p.text, openLink)}
           </div>
           {long && (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-          >
-            {open ? "Replier" : "Lire la suite"}
-            <Icon d={CHEVRON} className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
-          </button>
-        )}
-        {(p.replies || p.url) && (
-          <div className="mt-2.5 flex items-center gap-4 text-xs text-faint">
-            {p.replies ? (
-              <span>
-                {p.replies} réponse{p.replies > 1 ? "s" : ""}
-              </span>
-            ) : null}
-            {p.url && (
-              <button
-                type="button"
-                onClick={() => api.openMicrosoftUrl(p.url!)}
-                className="inline-flex items-center gap-1 font-medium text-muted hover:text-fg hover:underline"
-              >
-                <Icon d={EXTERNAL_ICON} className="size-3.5" />
-                Ouvrir dans Teams
-              </button>
-            )}
-          </div>
-        )}
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-soft-foreground hover:underline"
+            >
+              {open ? "Replier" : "Lire la suite"}
+              <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          )}
+          {(p.replies || p.url) && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">
+              {p.replies ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <MessageSquare className="size-3.5" aria-hidden />
+                  {p.replies} réponse{p.replies > 1 ? "s" : ""}
+                </span>
+              ) : null}
+              {p.url && (
+                <Button size="sm" variant="neutral" onClick={() => api.openMicrosoftUrl(p.url!)}>
+                  <ExternalLink className="size-3.5" />
+                  Ouvrir dans Teams
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </article>
@@ -139,6 +121,7 @@ export function Teams({ version, onSettings }: Props) {
 
   const settingsButton = (
     <Button variant="outline" onClick={onSettings} title="Paramètres Teams">
+      <Settings className="size-4" />
       Paramètres
     </Button>
   );
@@ -155,17 +138,25 @@ export function Teams({ version, onSettings }: Props) {
     </PageHeader>
   );
 
-  if (!status) return <>{header}<Empty title="Chargement…" /></>;
+  if (!status) return <>{header}<Empty icon={<MessageSquare className="size-5" />} title="Chargement…" /></>;
   if (!ready)
     return (
       <>
         {header}
-        <Empty title="Teams n'est pas connecté" text="Demande une URL au relais dans Paramètres › Teams." />
-        <div className="mt-4 flex justify-center">{settingsButton}</div>
+        <div className="rounded-[20px] bg-card pb-6">
+          <Empty icon={<MessageSquareOff className="size-5" />} title="Teams n'est pas connecté" text="Demande une URL au relais dans Paramètres › Teams." />
+          <div className="-mt-8 flex justify-center">{settingsButton}</div>
+        </div>
       </>
     );
-  if (error && !posts) return <>{header}<Empty title="Les messages n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} /></>;
-  if (!posts) return <>{header}<Empty title="Chargement des messages…" /></>;
+  if (error && !posts)
+    return (
+      <>
+        {header}
+        <Empty icon={<TriangleAlert className="size-5" />} title="Les messages n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} />
+      </>
+    );
+  if (!posts) return <>{header}<Empty icon={<MessageSquare className="size-5" />} title="Chargement des messages…" /></>;
 
   // Day-grouped, newest day first, posts within a day in their given (newest-first) order.
   const byDay: { day: string; title: string; posts: TeamsPost[] }[] = [];
@@ -181,13 +172,13 @@ export function Teams({ version, onSettings }: Props) {
       {header}
       <StaleNotice error={error} savedAt={savedAt} />
       {posts.length === 0 ? (
-        <Empty title="Aucun message dans ce canal" text="Les nouveaux messages du canal suivi apparaîtront ici." />
+        <Empty icon={<MessageSquare className="size-5" />} title="Aucun message dans ce canal" text="Les nouveaux messages du canal suivi apparaîtront ici." />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {byDay.map(({ day, title, posts: dayPosts }) => (
             <section key={day}>
-              <h2 className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-faint uppercase">{title}</h2>
-              <div className="divide-y divide-line rounded-lg border border-line bg-card/50">
+              <h2 className="mb-2 px-1 text-xs font-semibold tracking-[0.04em] text-muted uppercase">{title}</h2>
+              <div className="divide-y divide-line overflow-hidden rounded-[20px] bg-card">
                 {dayPosts.map((p) => (
                   <Post key={p.id} p={p} fresh={readAt !== "" && p.created > readAt} />
                 ))}

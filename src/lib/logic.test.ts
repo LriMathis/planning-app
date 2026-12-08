@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { frenchError } from "./errors";
 import { colorFor, firstName, initials, sameName, withPeople } from "./followed";
 import { addDays, isoWeek, minutesOf, rangeLabel, upcomingMonday, ymd } from "./format";
+import { activityKind } from "./colors";
 import { layoutDay } from "./layout";
 import { periodOf } from "./period";
-import { knownTheme, THEMES } from "./prefs";
+import { knownTheme, loadPrefs, THEMES } from "./prefs";
 import { parsePromotion, promotionLabel } from "./promotions";
 import { fold, matchesAll } from "./text";
 import type { EventView, WeekItem } from "./types";
@@ -264,14 +265,29 @@ describe("periods", () => {
 });
 
 describe("themes", () => {
-  it("falls back to Tokyo Night for a saved theme that no longer exists", () => {
+  it("falls back to HeroUI for a saved theme that no longer exists", () => {
     expect(knownTheme("kanagawa")).toBe("kanagawa");
-    for (const gone of ["clair", "latte", "day", "system", undefined, 42]) expect(knownTheme(gone)).toBe("night");
+    expect(knownTheme("night")).toBe("night");
+    for (const gone of ["clair", "latte", "day", "system", undefined, 42]) expect(knownTheme(gone)).toBe("heroui");
   });
 
   it("offers dark themes only", () => {
-    expect(THEMES.length).toBe(13);
+    expect(THEMES.length).toBe(14);
+    expect(THEMES[0].id).toBe("heroui");
     expect(new Set(THEMES.map((t) => t.id)).size).toBe(THEMES.length);
+  });
+
+  it("moves prefs saved before the redesign off the old default theme, once", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    const saved = (p: object) => store.set("planning.prefs", JSON.stringify(p));
+    saved({ theme: "night", refreshMinutes: 10 });
+    expect(loadPrefs()).toMatchObject({ theme: "heroui", refreshMinutes: 10, look: 2 });
+    saved({ theme: "kanagawa" });
+    expect(loadPrefs().theme).toBe("kanagawa");
+    saved({ theme: "night", look: 2 });
+    expect(loadPrefs().theme).toBe("night");
+    vi.unstubAllGlobals();
   });
 });
 
@@ -287,5 +303,17 @@ describe("promotions", () => {
   it("names them shortly", () => {
     expect(promotionLabel("PGE:2029", "PGE")).toBe("Promotion 2029");
     expect(promotionLabel("MSC:2027", "PGE")).toBe("MSC 2027");
+  });
+});
+
+describe("activity kinds", () => {
+  const ev = (title: string, isExam = false, registered = false) => ({ title, isExam, registered });
+  it("colours exams, defenses, registrations and proposals", () => {
+    expect(activityKind(ev("Examen CPE", true, true), false)).toBe("exam");
+    expect(activityKind(ev("Défense my_ls", false, true), false)).toBe("defense");
+    expect(activityKind(ev("Soutenance finale"), true)).toBe("defense");
+    expect(activityKind(ev("Kick-off my_top", false, true), false)).toBe("registered");
+    expect(activityKind(ev("Talk Git"), true)).toBe("proposed");
+    expect(activityKind(ev("Hub Arduino"), false)).toBe("other");
   });
 });

@@ -1,29 +1,65 @@
-import { useState } from "react";
-import { addDays, mondayOf, monthYear, sameDay } from "../lib/format";
+import { useEffect, useState, type ComponentType } from "react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Folder,
+  Inbox,
+  Layers,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  Settings,
+  SlidersVertical,
+  SquareCheckBig,
+  type LucideProps,
+} from "lucide-react";
+import { api } from "../lib/api";
+import { usePeek } from "../lib/cache";
+import { addDays, mondayOf, monthYear, sameDay, ymd } from "../lib/format";
 import { sameName, usePeople } from "../lib/followed";
 import { useNow } from "../lib/now";
-import { Avatar } from "./ui";
-import type { Profile } from "../lib/types";
+import type { TeamsPost } from "../lib/api";
+import type { Advice, Profile } from "../lib/types";
+import { Avatar, Kbd } from "./ui";
 
 export type Page = "inbox" | "week" | "modules" | "teams" | "mouli" | "projects" | "rules" | "settings";
 
-export const NAV: { key: Page; label: string; short: string; hint: string; icon: string }[] = [
-  { key: "inbox", label: "Propositions", short: "Propos.", hint: "Ce que tes règles te suggèrent (1)", icon: "M4 6h16M4 12h10M4 18h6" },
-  { key: "week", label: "Semaine", short: "Semaine", hint: "Ton planning heure par heure (2)", icon: "M4 6h16v14H4zM4 10h16M9 4v4M15 4v4" },
-  { key: "modules", label: "Modules", short: "Modules", hint: "Inscriptions aux unités (3)", icon: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z" },
-  { key: "teams", label: "Teams", short: "Teams", hint: "Derniers messages du canal suivi (4)", icon: "M4 5h16v11H9l-5 4z" },
-  { key: "mouli", label: "Mouli", short: "Mouli", hint: "Résultats de la moulinette (5)", icon: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 14h9" },
-  { key: "projects", label: "Projets", short: "Projets", hint: "Projets, échéances et dossiers (6)", icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" },
-  { key: "rules", label: "Règles", short: "Règles", hint: "Ce qui est proposé ou masqué (7)", icon: "M5 7h14M5 12h14M5 17h9" },
-  { key: "settings", label: "Paramètres", short: "Réglages", hint: "Apparence, notifications (8)", icon: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
+export const NAV: { key: Page; label: string; short: string; hint: string; icon: ComponentType<LucideProps> }[] = [
+  { key: "inbox", label: "Propositions", short: "Propos.", hint: "Ce que tes règles te suggèrent (1)", icon: Inbox },
+  { key: "week", label: "Semaine", short: "Semaine", hint: "Ton planning heure par heure (2)", icon: CalendarDays },
+  { key: "modules", label: "Modules", short: "Modules", hint: "Inscriptions aux unités (3)", icon: Layers },
+  { key: "teams", label: "Teams", short: "Teams", hint: "Derniers messages du canal suivi (4)", icon: MessageSquare },
+  { key: "mouli", label: "Mouli", short: "Mouli", hint: "Résultats de la moulinette (5)", icon: SquareCheckBig },
+  { key: "projects", label: "Projets", short: "Projets", hint: "Projets, échéances et dossiers (6)", icon: Folder },
+  { key: "rules", label: "Règles", short: "Règles", hint: "Ce qui est proposé ou masqué (7)", icon: SlidersVertical },
+  { key: "settings", label: "Paramètres", short: "Réglages", hint: "Apparence, notifications (8)", icon: Settings },
 ];
 
-export function Icon({ d, className = "size-4" }: { d: string; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d={d} />
-    </svg>
-  );
+/** Same key as the Teams page: posts after it are new. */
+const TEAMS_READ_KEY = "planning.teamsReadAt";
+
+/**
+ * Counters of the menu, from what is already loaded (nothing is fetched for them): the proposals
+ * of the rules not ignored, and the Teams posts not seen yet.
+ */
+function useBadges(page: Page, version: number) {
+  const advice = usePeek<Advice>(`advice:${ymd(useNow())}`);
+  const posts = usePeek<TeamsPost[]>("teams:posts");
+  const [refused, setRefused] = useState<number[]>([]);
+  const [readAt, setReadAt] = useState("");
+  useEffect(() => {
+    api.getRefused().then(setRefused).catch(() => setRefused([]));
+    try {
+      setReadAt(localStorage.getItem(TEAMS_READ_KEY) ?? "");
+    } catch {
+      setReadAt("");
+    }
+  }, [page, version]);
+  return {
+    inbox: (advice?.picks ?? []).filter((p) => !refused.includes(p.ev.id)).length,
+    teams: readAt ? (posts ?? []).filter((p) => p.created > readAt).length : 0,
+  };
 }
 
 type Props = {
@@ -33,52 +69,71 @@ type Props = {
   weekStart: Date;
   onPickDay: (d: Date) => void;
   writes: boolean;
+  version: number;
   onRefresh: () => void;
   onSearch: () => void;
   /** Followed people with how many activities of the next 4 weeks they share with you. */
   friends: { name: string; count: number }[];
 };
 
-export function Sidebar({ page, onPage, profile, weekStart, onPickDay, writes, onRefresh, onSearch, friends }: Props) {
+export function Sidebar({ page, onPage, profile, weekStart, onPickDay, writes, version, onRefresh, onSearch, friends }: Props) {
+  const badges = useBadges(page, version);
   return (
-    <aside className="hidden w-52 shrink-0 md:flex lg:w-56 flex-col border-r border-line bg-bg-deep/60">
-      <div className="px-4 pt-5 pb-4">
-        <p className="text-[15px] font-semibold text-fg">Epiplan</p>
-        {profile && (
-          <p className="truncate text-xs text-faint">
-            {profile.firstname} {profile.lastname}, semestre {profile.semester}
-          </p>
-        )}
+    <aside className="hidden w-[248px] shrink-0 flex-col gap-1 overflow-y-auto rounded-[20px] bg-card p-4 md:flex">
+      <div className="flex items-center gap-3 px-2 pt-1 pb-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-accent text-accent-foreground shadow-[0_8px_24px_var(--accent-shadow)]">
+          <CalendarDays className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[17px] leading-tight font-bold tracking-tight text-fg">Epiplan</p>
+          {profile && (
+            <p className="truncate text-xs text-muted">
+              {profile.cursus} · semestre {profile.semester}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="px-2 pb-3">
-        <button
-          type="button"
-          onClick={onSearch}
-          className="flex h-8 w-full items-center gap-2 rounded-md border border-line px-2.5 text-left text-[13px] text-faint transition-colors hover:border-line-strong hover:text-muted"
-        >
-          <Icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" />
-          <span className="flex-1">Rechercher</span>
-          <kbd className="font-sans text-[11px]">Ctrl K</kbd>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onSearch}
+        className="mb-3 flex h-11 w-full shrink-0 items-center gap-2 rounded-[14px] bg-card-2 px-3 text-left text-muted transition-colors hover:text-fg-2"
+      >
+        <Search className="size-4" aria-hidden />
+        <span className="flex-1">Rechercher…</span>
+        <Kbd>Ctrl K</Kbd>
+      </button>
 
-      <nav className="space-y-0.5 px-2" aria-label="Pages">
-        {NAV.map((n) => (
-          <button
-            key={n.key}
-            type="button"
-            title={n.hint}
-            aria-current={page === n.key ? "page" : undefined}
-            onClick={() => onPage(n.key)}
-            className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] transition-colors ${
-              page === n.key ? "bg-line-strong/70 font-medium text-fg" : "text-muted hover:bg-line hover:text-fg"
-            }`}
-          >
-            <Icon d={n.icon} className="size-4 opacity-70" />
-            {n.label}
-          </button>
-        ))}
+      <nav className="flex flex-col gap-1" aria-label="Pages">
+        {NAV.map((n) => {
+          const active = page === n.key;
+          const count = n.key === "inbox" ? badges.inbox : n.key === "teams" ? badges.teams : 0;
+          return (
+            <button
+              key={n.key}
+              type="button"
+              title={n.hint}
+              aria-current={active ? "page" : undefined}
+              onClick={() => onPage(n.key)}
+              className={`flex h-11 w-full shrink-0 items-center gap-3 rounded-[12px] px-3 text-left transition-colors ${
+                active ? "bg-accent font-semibold text-accent-foreground shadow-[0_6px_20px_var(--accent-shadow)]" : "font-medium text-fg-2 hover:bg-card-2 hover:text-fg"
+              }`}
+            >
+              <n.icon className="size-[18px] shrink-0" aria-hidden />
+              <span className="flex-1">{n.label}</span>
+              {count > 0 && (
+                <span
+                  className={`tnum grid h-[22px] min-w-[22px] place-items-center rounded-full px-[7px] text-xs font-semibold ${
+                    active ? "bg-accent-foreground/20 text-accent-foreground" : n.key === "teams" ? "bg-danger text-danger-foreground" : "bg-accent-soft text-accent-soft-foreground"
+                  }`}
+                  aria-label={n.key === "teams" ? `${count} nouveaux messages` : `${count} propositions`}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
 
       <MiniMonth
@@ -91,18 +146,26 @@ export function Sidebar({ page, onPage, profile, weekStart, onPickDay, writes, o
 
       <Friends friends={friends} onAdd={() => onPage("rules")} />
 
-      <div className="mt-auto space-y-2 border-t border-line px-4 py-3">
-        <p className="flex items-center gap-2 text-xs text-muted">
-          <span className={`size-1.5 rounded-full ${writes ? "bg-green" : "bg-yellow"}`} />
-          {writes ? "Inscriptions activées" : "Lecture seule"}
-        </p>
+      <div className="min-h-4 flex-1" />
+      <div className="flex shrink-0 items-center gap-3 rounded-[16px] bg-card-2 p-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card-3 text-sm font-semibold text-fg shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent)]">
+          {profile ? `${profile.firstname[0] ?? ""}${profile.lastname[0] ?? ""}`.toUpperCase() : "·"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-fg">{profile ? `${profile.firstname} ${profile.lastname[0] ?? ""}.` : "Epiplan"}</p>
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <span className={`size-1.5 shrink-0 rounded-full ${writes ? "bg-success" : "bg-warning"}`} aria-hidden />
+            {writes ? "Inscriptions activées" : "Lecture seule"}
+          </p>
+        </div>
         <button
           type="button"
           onClick={onRefresh}
-          className="flex w-full items-center justify-between text-xs text-faint hover:text-fg"
+          title="Actualiser (Ctrl R)"
+          aria-label="Actualiser"
+          className="grid size-9 shrink-0 place-items-center rounded-[10px] text-muted transition-colors hover:bg-card-3 hover:text-fg"
         >
-          Actualiser
-          <kbd className="font-sans text-[11px]">Ctrl R</kbd>
+          <RefreshCw className="size-4" aria-hidden />
         </button>
       </div>
     </aside>
@@ -119,19 +182,19 @@ function MiniMonth({ weekStart, onPick }: { weekStart: Date; onPick: (d: Date) =
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
 
   return (
-    <div className="mt-6 px-3">
-      <div className="mb-1 flex items-center justify-between px-1">
-        <p className="text-xs font-medium text-fg">{monthYear(month)}</p>
+    <div className="mt-4 shrink-0 rounded-[16px] bg-card-2/60 px-2 pt-2 pb-1.5">
+      <div className="mb-1 flex items-center justify-between pl-2">
+        <p className="text-[13px] font-semibold text-fg">{monthYear(month)}</p>
         <div className="flex">
-          <button type="button" aria-label="Mois précédent" onClick={() => shift(-1)} className="size-6 rounded text-faint hover:bg-line hover:text-fg">
-            ‹
+          <button type="button" aria-label="Mois précédent" onClick={() => shift(-1)} className="grid size-7 place-items-center rounded-[8px] text-muted hover:bg-card-3 hover:text-fg">
+            <ChevronLeft className="size-4" aria-hidden />
           </button>
-          <button type="button" aria-label="Mois suivant" onClick={() => shift(1)} className="size-6 rounded text-faint hover:bg-line hover:text-fg">
-            ›
+          <button type="button" aria-label="Mois suivant" onClick={() => shift(1)} className="grid size-7 place-items-center rounded-[8px] text-muted hover:bg-card-3 hover:text-fg">
+            <ChevronRight className="size-4" aria-hidden />
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 text-center text-[10px] text-faint">
+      <div className="grid grid-cols-7 text-center text-[10px] font-medium text-muted">
         {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
           <span key={i} className="py-1">
             {d}
@@ -139,7 +202,7 @@ function MiniMonth({ weekStart, onPick }: { weekStart: Date; onPick: (d: Date) =
         ))}
       </div>
       {weeks.map((week, i) => (
-        <div key={i} className={`grid grid-cols-7 rounded ${shown(week[0]) ? "bg-line-strong/50" : ""}`}>
+        <div key={i} className={`grid grid-cols-7 rounded-full ${shown(week[0]) ? "bg-accent-soft" : ""}`}>
           {week.map((d) => {
             const isToday = sameDay(d, today);
             const out = d.getMonth() !== month.getMonth();
@@ -149,8 +212,14 @@ function MiniMonth({ weekStart, onPick }: { weekStart: Date; onPick: (d: Date) =
                 type="button"
                 onClick={() => onPick(d)}
                 aria-label={d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
-                className={`mx-auto my-0.5 grid size-6 place-items-center rounded-full text-[11px] transition-colors ${
-                  isToday ? "bg-accent font-semibold text-bg-deep" : out ? "text-faint/60 hover:text-fg" : "text-muted hover:bg-line hover:text-fg"
+                className={`tnum mx-auto my-0.5 grid size-6 place-items-center rounded-full text-[11px] transition-colors ${
+                  isToday
+                    ? "bg-accent font-bold text-accent-foreground"
+                    : out
+                      ? "text-muted/70 hover:text-fg"
+                      : shown(d)
+                        ? "font-semibold text-accent-soft-foreground hover:bg-card-3"
+                        : "text-fg-2 hover:bg-card-3 hover:text-fg"
                 }`}
               >
                 {d.getDate()}
@@ -166,8 +235,8 @@ function MiniMonth({ weekStart, onPick }: { weekStart: Date; onPick: (d: Date) =
 /** Phone layout: tabs at the bottom of the screen instead of the sidebar. */
 export function BottomNav({ page, onPage }: { page: Page; onPage: (p: Page) => void }) {
   return (
-    // 8 pages: 45 px each on a 360 px phone, hence the short labels, truncated if a font is wider.
-    <nav aria-label="Pages" className="grid shrink-0 grid-cols-8 border-t border-line bg-bg-deep/90 backdrop-blur-md md:hidden">
+    // 8 pages: 42 px each on a 360 px window, hence the short labels, truncated if a font is wider.
+    <nav aria-label="Pages" className="mx-2 mb-2 grid shrink-0 grid-cols-8 rounded-[20px] bg-card p-1 md:hidden">
       {NAV.map((n) => (
         <button
           key={n.key}
@@ -175,9 +244,11 @@ export function BottomNav({ page, onPage }: { page: Page; onPage: (p: Page) => v
           aria-current={page === n.key ? "page" : undefined}
           onClick={() => onPage(n.key)}
           title={n.label}
-          className={`flex min-w-0 flex-col items-center gap-0.5 px-0.5 py-2 text-[10px] ${page === n.key ? "text-accent" : "text-faint"}`}
+          className={`flex min-w-0 flex-col items-center gap-0.5 rounded-[14px] px-0.5 py-1.5 text-[10px] font-medium transition-colors ${
+            page === n.key ? "bg-accent text-accent-foreground" : "text-muted hover:text-fg"
+          }`}
         >
-          <Icon d={n.icon} className="size-5" />
+          <n.icon className="size-5" aria-hidden />
           <span className="max-w-full truncate">{n.short}</span>
         </button>
       ))}
@@ -190,14 +261,14 @@ function Friends({ friends, onAdd }: { friends: Props["friends"]; onAdd: () => v
   const { focus, focused } = usePeople();
   const isFocused = (name: string) => focused !== null && sameName(focused, name);
   return (
-    <section className="mt-6 min-h-0 overflow-y-auto px-2" aria-label="Personnes suivies">
-      <h2 className="mb-1 px-2.5 text-xs font-medium text-fg">Personnes suivies</h2>
+    <section className="mt-4 shrink-0" aria-label="Personnes suivies">
+      <h2 className="mb-1 px-2 text-xs font-semibold tracking-[0.04em] text-muted uppercase">Personnes suivies</h2>
       {friends.length === 0 ? (
-        <button type="button" onClick={onAdd} className="px-2.5 text-left text-xs text-faint hover:text-accent">
+        <button type="button" onClick={onAdd} className="px-2 text-left text-xs text-muted hover:text-accent-soft-foreground">
           Suis des camarades pour voir vos activités communes.
         </button>
       ) : (
-        <ul>
+        <ul className="flex flex-col gap-0.5">
           {friends.map((f) => (
             <li key={f.name}>
               <button
@@ -205,14 +276,14 @@ function Friends({ friends, onAdd }: { friends: Props["friends"]; onAdd: () => v
                 onClick={() => focus(f.name)}
                 aria-pressed={isFocused(f.name)}
                 title={isFocused(f.name) ? "Retirer le filtre" : `Voir la semaine avec ${f.name}`}
-                className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] transition-colors ${
-                  isFocused(f.name) ? "bg-line-strong/70 font-medium text-fg" : "text-muted hover:bg-line hover:text-fg"
+                className={`flex h-10 w-full items-center gap-2.5 rounded-[12px] px-2 text-left text-[13px] transition-colors ${
+                  isFocused(f.name) ? "bg-accent-soft font-semibold text-fg" : "text-fg-2 hover:bg-card-2 hover:text-fg"
                 }`}
               >
-                <Avatar name={f.name} size={20} ring={false} />
+                <Avatar name={f.name} size={24} ring={false} />
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
                 {f.count > 0 && (
-                  <span className="shrink-0 text-xs text-faint" title={`${f.count} activité(s) ensemble sur 4 semaines`}>
+                  <span className="tnum shrink-0 rounded-full bg-card-2 px-2 text-xs font-semibold text-fg-2" title={`${f.count} activité(s) ensemble sur 4 semaines`}>
                     {f.count}
                   </span>
                 )}

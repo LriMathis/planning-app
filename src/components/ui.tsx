@@ -1,4 +1,19 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+// The app's building blocks, drawn with HeroUI (@heroui/react) in the look of the mockup:
+// cards of radius 20, buttons and fields of 44 px with radius 14, pill chips, segmented tabs.
+
+import { useEffect, useRef, type ComponentProps, type ReactNode, type RefObject } from "react";
+import {
+  Button as HButton,
+  Chip,
+  Input as HInput,
+  Kbd as HKbd,
+  ListBox,
+  ProgressBar,
+  Select as HSelect,
+  Switch as HSwitch,
+  Tabs,
+} from "@heroui/react";
+import { CircleAlert, X } from "lucide-react";
 import { moduleColor } from "../lib/colors";
 import { initials, usePeople, withPeople } from "../lib/followed";
 import { longDay, ymd } from "../lib/format";
@@ -6,94 +21,125 @@ import { longDay, ymd } from "../lib/format";
 type ButtonProps = {
   children: ReactNode;
   onClick?: () => void;
-  variant?: "primary" | "accent" | "ghost" | "outline" | "danger";
+  /** primary: filled accent · accent: flat accent · neutral: grey · outline · ghost · danger: flat red. */
+  variant?: "primary" | "accent" | "neutral" | "ghost" | "outline" | "danger" | "solid-danger";
   disabled?: boolean;
   title?: string;
   className?: string;
+  size?: "sm" | "md";
+  /** Square button holding an icon: `title` becomes its accessible name. */
+  iconOnly?: boolean;
 };
 
 const VARIANTS = {
-  primary: "btn-primary bg-accent text-bg-deep hover:brightness-110",
-  accent: "border border-accent/50 text-accent hover:bg-accent/10",
-  ghost: "text-muted hover:bg-line hover:text-fg",
-  outline: "border border-line-strong text-fg hover:bg-line",
-  danger: "border border-red/50 text-red hover:bg-red/10",
-};
+  primary: "primary",
+  accent: "secondary",
+  neutral: "tertiary",
+  ghost: "ghost",
+  outline: "outline",
+  danger: "danger-soft",
+  "solid-danger": "danger",
+} as const;
 
-export function Button({ children, onClick, variant = "ghost", disabled, title, className = "" }: ButtonProps) {
+export function Button({ children, onClick, variant = "ghost", disabled, title, className = "", size = "md", iconOnly }: ButtonProps) {
   return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      disabled={disabled}
-      onClick={onClick}
-      className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 whitespace-nowrap text-[13px] font-medium transition-colors
-        disabled:cursor-default disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+    <HButton
+      variant={VARIANTS[variant]}
+      size={size}
+      isIconOnly={iconOnly}
+      isDisabled={disabled}
+      onPress={onClick}
+      aria-label={iconOnly ? title : undefined}
+      // React Aria drops `title`: the native tooltip is set on the rendered <button>.
+      render={title ? (props) => <button {...props} title={title} /> : undefined}
+      className={`shrink-0 ${className}`}
     >
       {children}
-    </button>
+    </HButton>
   );
 }
 
 const PILL = {
-  ok: "text-green",
-  open: "text-blue",
-  closed: "text-faint",
-  full: "text-red",
+  ok: "success",
+  open: "accent",
+  closed: "default",
+  full: "danger",
+  warn: "warning",
 } as const;
 
-/** Status as a coloured dot + word: quieter than a filled badge. */
-export function Pill({ tone, children }: { tone: keyof typeof PILL; children: ReactNode }) {
+/** A status as a flat chip (pill). */
+export function Pill({ tone, children, className = "" }: { tone: keyof typeof PILL; children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${PILL[tone]}`}>
-      <span className="size-1.5 rounded-full bg-current" />
+    <Chip color={PILL[tone]} variant="soft" className={className}>
       {children}
-    </span>
+    </Chip>
   );
+}
+
+/** Flat chip in the secondary colour (violet), for what the rules propose. */
+export function SecondaryChip({ children }: { children: ReactNode }) {
+  return <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-secondary-soft px-2.5 text-xs font-semibold whitespace-nowrap text-secondary-soft-foreground">{children}</span>;
 }
 
 /** Module code with its family colour. */
 export function ModuleTag({ code }: { code: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted">
-      <span className="size-2 rounded-[3px]" style={{ background: moduleColor(code) }} />
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted">
+      <span className="size-2 rounded-full" style={{ background: moduleColor(code) }} />
       {code}
     </span>
   );
 }
 
-export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+export function PageHeader({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="text-[22px] font-medium tracking-tight text-fg">{title}</h1>
-        {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
+    <header className="mb-6 flex flex-wrap items-center gap-3 px-1">
+      <div className="min-w-0 flex-1 basis-60">
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-fg">{title}</h1>
+        {sub && <p className="mt-0.5 text-muted">{sub}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
   );
 }
 
-/** A titled group of rows separated by hairlines. */
-export function Section({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
+/** Small capitals above a card's content ("PROCHAINE ACTIVITÉ"). */
+export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <p className={`text-xs font-semibold tracking-[0.04em] text-muted uppercase ${className}`}>{children}</p>;
+}
+
+/** A surface card: radius 20, padding 20. */
+export function Card({ children, className = "", label }: { children: ReactNode; className?: string; label?: string }) {
   return (
-    <section>
-      {title && (
-        <header className="mb-2">
-          <h2 className="text-[13px] font-semibold text-fg">{title}</h2>
-          {hint && <p className="mt-0.5 max-w-prose text-xs text-faint">{hint}</p>}
-        </header>
-      )}
-      <div className="divide-y divide-line rounded-lg border border-line bg-card/50">{children}</div>
+    <section aria-label={label} className={`rounded-[20px] bg-card p-5 ${className}`}>
+      {children}
     </section>
   );
 }
 
-export function Empty({ title, text }: { title: string; text?: string }) {
+/** A titled card of rows separated by hairlines. */
+export function Section({ title, hint, action, children }: { title?: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <div className="px-6 py-16 text-center">
-      <p className="font-medium text-fg">{title}</p>
+    <section className="rounded-[20px] bg-card">
+      {title && (
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-5 pt-5 pb-2">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-fg">{title}</h2>
+            {hint && <p className="mt-0.5 max-w-prose text-[13px] text-muted">{hint}</p>}
+          </div>
+          {action}
+        </header>
+      )}
+      <div className={`divide-y divide-line px-1 ${title ? "pb-2" : "py-2"}`}>{children}</div>
+    </section>
+  );
+}
+
+export function Empty({ title, text, icon }: { title: string; text?: string; icon?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+      {icon && <span className="mb-3 grid size-12 place-items-center rounded-[14px] bg-card-2 text-muted">{icon}</span>}
+      <p className="font-semibold text-fg">{title}</p>
       {text && <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted">{text}</p>}
     </div>
   );
@@ -110,45 +156,64 @@ export function savedLabel(at: number, now = new Date()) {
 export function StaleNotice({ error, savedAt }: { error?: string; savedAt?: number }) {
   if (!error) return null;
   return (
-    <p role="status" className="my-3 rounded-md border border-line-strong bg-card px-3 py-2 text-[13px] text-muted sm:mx-5 lg:mx-8">
-      <span className="font-medium text-fg">Pas à jour{savedAt ? ` (chargé ${savedLabel(savedAt)})` : ""}.</span> {error}
+    <p role="status" className="my-3 flex items-start gap-2.5 rounded-[14px] bg-warning-soft px-4 py-3 text-[13px] text-fg-2">
+      <CircleAlert className="mt-px size-4 shrink-0 text-warning-soft-foreground" aria-hidden />
+      <span>
+        <span className="font-semibold text-warning-soft-foreground">Pas à jour{savedAt ? ` (chargé ${savedLabel(savedAt)})` : ""}.</span> {error}
+      </span>
     </p>
   );
 }
 
-/** Segmented control, as in calendar apps (Semaine / Mois…). */
+/** Segmented tabs (Semaine / Mois…): HeroUI Tabs without panels, the chosen one raised. */
 export function Segmented<T extends string | number>({
   value,
   options,
   onChange,
   label,
+  className = "",
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; count?: number; countTone?: "danger" | "default" }[];
   onChange: (v: T) => void;
   label: string;
+  className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-8 rounded-md border border-line p-0.5">
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={`rounded-[5px] px-2.5 text-[13px] transition-colors ${
-            o.value === value ? "bg-line-strong text-fg" : "text-muted hover:text-fg"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      className={`w-fit max-w-full ${className}`}
+      selectedKey={`k:${value}`}
+      onSelectionChange={(k) => {
+        const o = options.find((x) => `k:${x.value}` === String(k));
+        if (o) onChange(o.value);
+      }}
+    >
+      <Tabs.ListContainer>
+        <Tabs.List aria-label={label}>
+          {options.map((o) => (
+            <Tabs.Tab key={String(o.value)} id={`k:${o.value}`}>
+              <span className="flex items-center gap-2">
+                {o.label}
+                {o.count !== undefined && (
+                  <span
+                    className={`tnum rounded-full px-[7px] text-xs leading-5 font-semibold ${
+                      o.countTone === "danger" && o.count > 0 ? "bg-danger-soft text-danger-soft-foreground" : "bg-card-3 text-fg-2"
+                    }`}
+                  >
+                    {o.count}
+                  </span>
+                )}
+              </span>
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+      </Tabs.ListContainer>
+    </Tabs>
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal focus handling: focus moves into the dialog when it opens, Tab cycles inside it,
@@ -164,7 +229,8 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () =
     const el = ref.current;
     if (autoFocus) (el?.querySelector<HTMLElement>(FOCUSABLE) ?? el)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      // A select's list open inside the dialog closes first.
+      if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest('[role="listbox"]'))) {
         e.stopPropagation();
         close.current();
       } else if (e.key === "Tab" && el) {
@@ -189,7 +255,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () =
   }, [ref, autoFocus]);
 }
 
-/** Side panel sliding in from the right (Esc or click outside closes it). */
+/** Side sheet floating on the right (Esc or click outside closes it). */
 export function Panel({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   useDialogFocus(ref, onClose);
@@ -197,7 +263,7 @@ export function Panel({ label, onClose, children }: { label: string; onClose: ()
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-40 flex justify-end bg-black/30"
+      className="fixed inset-0 z-40 flex justify-end bg-black/60 p-0 backdrop-blur-[2px] sm:p-3"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <aside
@@ -206,7 +272,7 @@ export function Panel({ label, onClose, children }: { label: string; onClose: ()
         aria-modal="true"
         tabIndex={-1}
         aria-label={label}
-        className="panel-in flex h-full w-full max-w-[420px] flex-col border-l border-line-strong bg-card shadow-2xl outline-none"
+        className="panel-in flex h-full w-full max-w-[460px] flex-col overflow-hidden bg-card shadow-overlay outline-none sm:rounded-[20px]"
       >
         {children}
       </aside>
@@ -214,15 +280,24 @@ export function Panel({ label, onClose, children }: { label: string; onClose: ()
   );
 }
 
+/** Round close button of panels and dialogs. */
+export function CloseButton({ onClick, title = "Fermer (Échap)" }: { onClick: () => void; title?: string }) {
+  return (
+    <Button variant="neutral" size="sm" iconOnly title={title} onClick={onClick} className="rounded-full">
+      <X className="size-4" />
+    </Button>
+  );
+}
+
 /** `onOpen`: the toast is a button leading to what it announces (a new moulinette result). */
 export function Toast({ text, onOpen }: { text: string; onOpen?: () => void }) {
   const style =
-    "fixed bottom-20 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 md:bottom-5 rounded-md border border-line-strong bg-card px-4 py-2 text-[13px] text-fg shadow-xl";
+    "popup-in fixed bottom-24 left-1/2 z-50 md:bottom-6 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-[14px] bg-card-2 px-4 py-3 text-[13px] font-medium text-fg shadow-overlay";
   if (onOpen)
     return (
       <div role="status" className={style}>
-        <button type="button" onClick={onOpen} className="text-left hover:underline">
-          {text} <span className="font-medium text-accent">Voir</span>
+        <button type="button" onClick={onOpen} className="text-left">
+          {text} <span className="ml-1 font-semibold text-accent-soft-foreground">Voir</span>
         </button>
       </div>
     );
@@ -233,13 +308,13 @@ export function Toast({ text, onOpen }: { text: string; onOpen?: () => void }) {
   );
 }
 
-/** A labelled setting: text on the left, control on the right. */
-export function FieldRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** A labelled setting: text on the left, control on the right (below it in a narrow window). */
+export function FieldRow({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-[13px] text-fg">{label}</p>
-        {hint && <p className="mt-0.5 text-xs text-faint">{hint}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 px-4 py-3.5">
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-medium text-fg">{label}</p>
+        {hint && <p className="mt-0.5 text-[13px] text-muted">{hint}</p>}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -248,21 +323,13 @@ export function FieldRow({ label, hint, children }: { label: string; hint?: stri
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative h-5 w-9 rounded-full transition-colors disabled:opacity-40 ${checked ? "bg-accent" : "bg-line-strong"}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 size-4 rounded-full transition-transform ${
-          checked ? "translate-x-4 bg-bg-deep" : "bg-fg"
-        }`}
-      />
-    </button>
+    <HSwitch isSelected={checked} onChange={onChange} isDisabled={disabled} aria-label={label}>
+      <HSwitch.Content>
+        <HSwitch.Control>
+          <HSwitch.Thumb />
+        </HSwitch.Control>
+      </HSwitch.Content>
+    </HSwitch>
   );
 }
 
@@ -271,37 +338,140 @@ export function Select<T extends string | number>({
   options,
   onChange,
   label,
+  className = "",
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
   label: string;
+  className?: string;
 }) {
   return (
-    <select
+    <HSelect
       aria-label={label}
-      value={String(value)}
-      onChange={(e) => {
-        const o = options.find((x) => String(x.value) === e.target.value);
+      value={`k:${value}`}
+      onChange={(k) => {
+        const o = options.find((x) => `k:${x.value}` === String(k));
         if (o) onChange(o.value);
       }}
-      className="h-8 rounded-md border border-line bg-bg px-2 text-[13px] text-fg outline-none focus:border-accent"
+      className={`min-w-0 ${className}`}
     >
-      {options.map((o) => (
-        <option key={String(o.value)} value={String(o.value)}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      <HSelect.Trigger className="min-w-36">
+        <HSelect.Value className="truncate" />
+        <HSelect.Indicator />
+      </HSelect.Trigger>
+      <HSelect.Popover className="min-w-(--trigger-width)">
+        <ListBox>
+          {options.map((o) => (
+            <ListBox.Item key={String(o.value)} id={`k:${o.value}`} textValue={o.label}>
+              {o.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </HSelect.Popover>
+    </HSelect>
   );
+}
+
+/** A text field (HeroUI Input): 44 px, radius 14. */
+export function TextInput({ className = "", ...props }: ComponentProps<"input">) {
+  return <HInput {...props} className={`w-full ${className}`} />;
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line-strong bg-bg px-1 font-sans text-[11px] text-muted">
-      {children}
-    </kbd>
+    <HKbd>
+      <HKbd.Content>{children}</HKbd.Content>
+    </HKbd>
   );
+}
+
+/** 8 px progress bar (HeroUI ProgressBar). */
+export function Bar({ value, tone = "accent", label }: { value: number; tone?: "accent" | "success" | "warning" | "danger" | "info"; label: string }) {
+  return (
+    <ProgressBar
+      aria-label={label}
+      value={Math.max(0, Math.min(100, value))}
+      color={tone === "info" ? "accent" : tone}
+      className={tone === "info" ? "progress-bar--info" : undefined}
+    >
+      <ProgressBar.Track>
+        <ProgressBar.Fill />
+      </ProgressBar.Track>
+    </ProgressBar>
+  );
+}
+
+const RING_TONE = { success: "var(--success)", warning: "var(--warning)", danger: "var(--danger)", accent: "var(--accent)", default: "var(--surface-tertiary)" };
+
+/** Progress ring with the value in its middle (and an optional second line). */
+export function Ring({
+  percent,
+  size = 64,
+  stroke = 7,
+  tone,
+  label,
+  center,
+  sub,
+}: {
+  percent: number | null;
+  size?: number;
+  stroke?: number;
+  tone: keyof typeof RING_TONE;
+  label: string;
+  center: string;
+  sub?: string;
+}) {
+  const r = (size - stroke) / 2 - 1;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, percent ?? 0));
+  const big = size >= 100;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} className="shrink-0">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-secondary)" strokeWidth={stroke} />
+      {p > 0 && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={RING_TONE[tone]}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${(p / 100) * c} ${c}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      )}
+      <text
+        x={size / 2}
+        y={sub ? size / 2 + 2 : size / 2 + (big ? 10 : 5)}
+        textAnchor="middle"
+        className="tnum fill-fg font-bold"
+        style={{ fontSize: big ? 28 : Math.round(size * 0.23) }}
+      >
+        {center}
+      </text>
+      {sub && (
+        <text x={size / 2} y={size / 2 + 22} textAnchor="middle" className="fill-muted" style={{ fontSize: 12 }}>
+          {sub}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+/** 40 px tinted square holding an icon (list rows of the mockup). */
+export function IconTile({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "success" | "warning" | "danger" | "secondary" | "default" }) {
+  const tones = {
+    accent: "bg-accent-soft text-accent-soft-foreground",
+    success: "bg-success-soft text-success-soft-foreground",
+    warning: "bg-warning-soft text-warning-soft-foreground",
+    danger: "bg-danger-soft text-danger-soft-foreground",
+    secondary: "bg-secondary-soft text-secondary-soft-foreground",
+    default: "bg-card-2 text-fg-2",
+  };
+  return <span className={`grid size-10 shrink-0 place-items-center rounded-[12px] [&_svg]:size-[18px] ${tones[tone]}`}>{children}</span>;
 }
 
 /** A person's initials on their own colour (the same everywhere in the app). */
@@ -310,8 +480,8 @@ export function Avatar({ name, size = 18, ring = true }: { name: string; size?: 
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-semibold text-bg-deep ${ring ? "border-[1.5px] border-card" : ""}`}
-      style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.42)), background: colorOf(name) }}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold text-black ${ring ? "border-2 border-card" : ""}`}
+      style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.4)), background: colorOf(name) }}
     >
       {initials(name)}
     </span>
@@ -331,8 +501,8 @@ export function Faces({ names, max = 3, size = 18 }: { names: string[]; max?: nu
       {rest > 0 && (
         <span
           aria-hidden
-          className="grid shrink-0 place-items-center rounded-full border-[1.5px] border-card bg-line-strong font-semibold text-fg"
-          style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.42)) }}
+          className="grid shrink-0 place-items-center rounded-full border-2 border-card bg-card-3 font-semibold text-fg"
+          style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.4)) }}
         >
           +{rest}
         </span>

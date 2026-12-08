@@ -28,7 +28,7 @@ Companion to the Python `epiplan` tools (same `~/.config/epiplan/` files and tok
 | `crates/planning-core` | The engine (Rust only; it shares the `~/.config/epiplan/` files with the Python MCP server, not code). Modules: `client` (HTTP + tokens.json, TTL cache), `planning` (advice, write gate), `settings`/`rules`, `files`, `projects`, `mouli`, `teams`, `workspace`, `attendees`, `parallel`, `advice`. |
 | `src/lib/*.ts` | UI logic without React rendering: `api.ts` (invoke wrapper), `cache.ts`, `watcher.ts` (notifications/reminders/archiving), `errors.ts`, `types.ts`, `format/period/layout/now/shortcuts/promotions/followed/prefs/teams/mouli/slots/twins/text/markdown/colors/notify`. |
 | `src/pages` | Inbox (Propositions), Week, Modules, Teams, Mouli, Projects, Rules, Settings — the 8 sidebar pages of `NAV` (`Sidebar.tsx`), routed by `App.tsx`. |
-| `src/components` | `PlanningCalendar` (SvarUI), `Palette` (Ctrl K), `Sidebar` (NAV), `ReminderPopup`/`TeamsPopup` (popup window), `EventDialog`, `ui.tsx`. |
+| `src/components` | `PlanningCalendar` (week and month grids, made in house), `Palette` (Ctrl K), `Sidebar` (NAV), `ReminderPopup`/`TeamsPopup` (popup window), `EventDialog`, `ui.tsx` (building blocks on HeroUI). |
 | `~/.config/epiplan/` | `tokens.json` (0600, shared with Python tools), `planning_app.json` + `rules.md` (same files as the Python app), `refused.json`, `teams.json`, `workspace.json`, `audit.jsonl`. Display prefs live in the webview's localStorage. |
 
 Data flow: pages → `api.ts` invoke → Tauri command → `planning-core` → my.epitech.eu. Every invoke is
@@ -43,13 +43,15 @@ wrapped in `frenchError`. TS types mirror the core's camelCase JSON (`src/lib/ty
 - **Write gate**: registrations are dry-run unless `EPIPLAN_ENABLE_WRITES=1`; budget `EPIPLAN_MAX_WRITES`
   (default 5/run); every write logged to `audit.jsonl`. Do not remove the gate.
 - **Other students' names are desktop-only**: never sent to the MCP server or an agent, never written to disk (privacy).
-- **SvarUI locales** ship untyped JS; `src/svar-locales.d.ts` declares the `fr` exports.
+- **Look**: HeroUI v3 (`@heroui/react`, `@heroui/styles`) on React Aria, lucide-react icons, Inter bundled locally
+  (`@fontsource-variable/inter`, no CDN). Every theme sets source tokens `--t-*` in `index.css`, mapped once onto
+  HeroUI's variables; `contrast.test.ts` checks the text tokens. HeroUI's `Button` drops `title`: `ui.tsx` sets it.
 - **Lint**: oxlint ignores `dist`, `target`, `src-tauri`; ARIA roles on `<button>` (radio, switch) follow
   the W3C model and stay allowed; reload-in-effect and the `version` dependency are intentional.
 - **Naming**: Rust/comments English, UI strings French, tests next to the code (`*.test.ts`, `tests.rs`).
 - **Cache**: `cache.ts` serves the last value per (key, version); refreshes bump `version`; old values
   stay visible while new ones load (no flash). Persisted subset goes to localStorage.
-- **Stack**: React 19, Tauri 2, SvarUI calendar, Tailwind 4, Vite 8, Vitest 5, oxlint, TS 7.
+- **Stack**: React 19, Tauri 2, HeroUI 3, Tailwind 4, Vite 8, Vitest 5, oxlint, TS 7.
 
 ## Gotchas
 

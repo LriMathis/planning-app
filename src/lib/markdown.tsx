@@ -25,7 +25,7 @@ function inline(text: string, key: string, onLink?: (url: string) => void): Reac
               e.preventDefault();
               onLink?.(url);
             }}
-            className="text-accent hover:underline"
+            className="font-medium text-accent-soft-foreground hover:underline"
           >
             {label}
           </a>

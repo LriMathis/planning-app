@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { CalendarDays, LogIn } from "lucide-react";
 import { api } from "../lib/api";
 import { frenchError } from "../lib/errors";
-import { Button } from "./ui";
+import { Button, Card } from "./ui";
 
 /** Shown instead of the pages while the app has no myEpitech session. */
 export function SignIn() {
@@ -19,18 +20,24 @@ export function SignIn() {
   };
 
   return (
-    <div className="grid h-full place-items-center p-6 text-center">
-      <div className="max-w-sm space-y-3">
-        <p className="font-medium text-fg">Connexion à myEpitech</p>
-        <p className="text-[13px] text-muted">
-          Une fenêtre my.epitech.eu s'ouvre : connecte-toi avec ton compte Office 365 Epitech. Elle se ferme
-          d'elle-même une fois la connexion faite.
-        </p>
-        <Button variant="primary" onClick={signIn} disabled={busy}>
+    <div className="grid h-full place-items-center bg-background p-6">
+      <Card className="flex w-full max-w-sm flex-col items-center gap-5 p-8 text-center" label="Connexion à myEpitech">
+        <span className="grid size-14 place-items-center rounded-[18px] bg-accent text-accent-foreground shadow-[0_8px_24px_var(--accent-shadow)]">
+          <CalendarDays className="size-7" aria-hidden />
+        </span>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight text-fg">Bienvenue sur Epiplan</h1>
+          <p className="text-sm text-muted">
+            Une fenêtre my.epitech.eu s'ouvre : connecte-toi avec ton compte Office 365 Epitech. Elle se ferme d'elle-même une
+            fois la connexion faite.
+          </p>
+        </div>
+        <Button variant="primary" onClick={signIn} disabled={busy} className="w-full">
+          <LogIn className="size-4" aria-hidden />
           {busy ? "Connexion en cours…" : "Se connecter à myEpitech"}
         </Button>
-        {error && <p className="text-[13px] text-red">{error}</p>}
-      </div>
+        {error && <p className="rounded-[14px] bg-danger-soft px-3 py-2 text-[13px] text-danger-soft-foreground">{error}</p>}
+      </Card>
     </div>
   );
 }

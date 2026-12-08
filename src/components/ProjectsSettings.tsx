@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { ArchiveEvent, WorkspaceConfig } from "../lib/types";
-import { Button, FieldRow, Section, Switch } from "./ui";
-
-const input = "h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none focus:border-accent sm:w-64";
+import { Button, FieldRow, Section, Switch, TextInput } from "./ui";
 
 /**
  * Paramètres › Projets: the projects folder, the archive folder and automatic archiving. Saved
@@ -90,20 +88,20 @@ export function ProjectsSettings({ toast, onChanged }: { toast: (text: string) =
 
   return (
     <Section title="Projets">
-      <div className="space-y-3 px-4 py-3">
-        <label className="block space-y-1">
-          <span className="block text-[13px] text-fg">Dossier des projets</span>
-          <span className="block text-xs text-faint">
+      <div className="space-y-4 px-4 py-3">
+        <label htmlFor="projects-root" className="block space-y-1.5">
+          <span className="block font-medium text-fg">Dossier des projets</span>
+          <span className="block text-[13px] text-muted">
             Epiplan y retrouve tes projets (sous-dossiers compris, sur 4 niveaux) et y clone les nouveaux. ~ accepté.
           </span>
-          <input value={root} onChange={(e) => setRoot(e.target.value)} placeholder="~/Documents/epitech" className={input} />
+          <TextInput id="projects-root" value={root} onChange={(e) => setRoot(e.target.value)} placeholder="~/Documents/epitech" className="font-mono sm:w-80!" />
         </label>
-        <label className="block space-y-1">
-          <span className="block text-[13px] text-fg">Dossier d'archive</span>
-          <span className="block text-xs text-faint">Dans le dossier des projets. Un projet y garde le même chemin.</span>
-          <input value={archive} onChange={(e) => setArchive(e.target.value)} placeholder="archive" className={input} />
+        <label htmlFor="projects-archive" className="block space-y-1.5">
+          <span className="block font-medium text-fg">Dossier d'archive</span>
+          <span className="block text-[13px] text-muted">Dans le dossier des projets. Un projet y garde le même chemin.</span>
+          <TextInput id="projects-archive" value={archive} onChange={(e) => setArchive(e.target.value)} placeholder="archive" className="font-mono sm:w-80!" />
         </label>
-        <Button variant="outline" disabled={!changed} onClick={() => save({ root: root.trim() || null, archive: archive.trim() }, "Dossiers enregistrés")}>
+        <Button variant="primary" disabled={!changed} onClick={() => save({ root: root.trim() || null, archive: archive.trim() }, "Dossiers enregistrés")}>
           Enregistrer
         </Button>
       </div>
@@ -121,19 +119,19 @@ export function ProjectsSettings({ toast, onChanged }: { toast: (text: string) =
         label="Archiver maintenant"
         hint="Range tout de suite les projets dont la défense est passée, même si l'archivage automatique est désactivé."
       >
-        <Button variant="outline" disabled={busy || !saved.root} onClick={archiveNow}>
+        <Button variant="neutral" disabled={busy || !saved.root} onClick={archiveNow}>
           {busy ? "Archivage…" : "Archiver maintenant"}
         </Button>
       </FieldRow>
       {held.length > 0 && (
         <div className="space-y-2 px-4 py-3">
-          <p className="text-[13px] text-yellow">Défense passée, mais des changements ne sont pas commités ou poussés :</p>
+          <p className="text-[13px] font-medium text-warning-soft-foreground">Défense passée, mais des changements ne sont pas commités ou poussés :</p>
           {held.map((ev) => (
             <div key={ev.projectId} className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-[13px] text-fg">
-                {ev.name} <span className="text-faint">· {ev.rel}</span>
+              <span className="min-w-0 truncate text-fg">
+                {ev.name} <span className="text-muted">· {ev.rel}</span>
               </span>
-              <Button variant="danger" disabled={busy} onClick={() => archiveAnyway(ev)}>
+              <Button size="sm" variant="danger" disabled={busy} onClick={() => archiveAnyway(ev)}>
                 Archiver quand même
               </Button>
             </div>

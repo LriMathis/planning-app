@@ -9,7 +9,7 @@ Linux, Windows et macOS.
 ## Fonctions
 
 - **Propositions** : activités ouvertes qui correspondent à tes règles sur 4 semaines. « S'inscrire » vérifie puis inscrit.
-- **Semaine** : grille horaire et vue mois ([SVAR React Calendar](https://svar.dev/react/calendar/)), inscrites en plein, proposées en pointillés, une couleur par famille de module, ligne « maintenant ». Liste pour 2 semaines, 3 mois et sur téléphone. Filtres par module, moment, examens, places.
+- **Semaine** : grille horaire et vue mois dessinées par l'app, inscrites en bleu, proposées en violet pointillé, défenses en orange, examens en rouge, ligne « maintenant ». Liste pour 2 semaines, 3 mois et sur téléphone. Filtres par module, moment, examens, places.
 - **Emplois du temps des personnes suivies** : à cocher dans Règles, puis « Planning de … » dans Semaine. Reconstitué à partir des listes d'inscrits de ton cursus et semestre (l'intranet refuse le reste).
 - **Promotions suivies** : à ajouter dans Règles, puis « Promotion 2029 » dans Semaine pour voir toutes leurs activités.
 - **Modules** : ceux qui ferment bientôt en premier.

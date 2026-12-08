@@ -6,7 +6,9 @@ import { useNow } from "../lib/now";
 import { useFollowed } from "../lib/followed";
 import { registeredTwin, twinWarning } from "../lib/twins";
 import type { Advice, Pick, WeekItem } from "../lib/types";
-import { Button, Empty, ModuleTag, PageHeader, PeopleLine, StaleNotice } from "../components/ui";
+import { ChevronDown, Inbox as InboxIcon, Sparkles, TriangleAlert, Users } from "lucide-react";
+import { activityKind } from "../lib/colors";
+import { Button, Empty, IconTile, ModuleTag, PageHeader, PeopleLine, SecondaryChip, StaleNotice } from "../components/ui";
 
 type Props = {
   writes: boolean;
@@ -122,8 +124,14 @@ export function Inbox({ writes, version, notify, onOpen, onChanged, upcoming }: 
     />
   );
 
-  if (error && !advice) return <>{header}<Empty title="Les propositions n'ont pas pu être chargées" text={`${error} Réessaie avec Ctrl+R.`} /></>;
-  if (!advice) return <>{header}<Empty title="Recherche dans tes 4 prochaines semaines…" /></>;
+  if (error && !advice)
+    return (
+      <>
+        {header}
+        <Empty icon={<TriangleAlert className="size-5" />} title="Les propositions n'ont pas pu être chargées" text={`${error} Réessaie avec Ctrl+R.`} />
+      </>
+    );
+  if (!advice) return <>{header}<Empty icon={<Sparkles className="size-5" />} title="Recherche dans tes 4 prochaines semaines…" /></>;
 
   const skippedTotal = advice.skipped.reduce((n, s) => n + s.count, 0);
 
@@ -134,60 +142,70 @@ export function Inbox({ writes, version, notify, onOpen, onChanged, upcoming }: 
 
       {byDay.length === 0 ? (
         <Empty
+          icon={<InboxIcon className="size-5" />}
           title="Rien à proposer"
           text="Aucune activité ouverte ne correspond à tes règles. Ajoute des mots-clés ou des personnes à suivre dans Règles."
         />
       ) : (
-        <div className="divide-y divide-line border-y border-line">
+        <div className="space-y-4">
           {byDay.map(([day, list]) => {
             const d = toDate(day + "T12:00");
             return (
-              <section key={day} className="grid grid-cols-[3.5rem_1fr] gap-4 py-4">
-                <div className="text-center" aria-label={longDay(day + "T12:00")}>
-                  <p className="text-xs text-faint">{WEEKDAYS_SHORT[d.getDay()]}</p>
-                  <p className="text-[22px] leading-none font-light text-fg">{d.getDate()}</p>
-                </div>
-                <div className="space-y-3">
-                  {list.map((p) => (
-                    <article
-                      key={p.ev.id}
-                      className={`flex items-start gap-4 ${people[p.ev.id] ? "-mx-2 rounded-md bg-accent/[0.07] px-2 py-1.5" : ""}`}
-                    >
-                      <button type="button" onClick={() => onOpen(p.ev.id)} className="min-w-0 flex-1 text-left">
-                        <p className="text-[13px] text-muted">
-                          {hm(p.ev.start)}–{hm(p.ev.end)}
-                          {p.ev.isExam && <span className="ml-2 text-red">Examen</span>}
-                        </p>
-                        <p className="truncate font-medium text-fg hover:underline">{p.ev.title}</p>
-                        <p className="mt-0.5 flex items-center gap-3">
-                          <ModuleTag code={p.ev.module.code} />
-                          {p.reasons.length > 0 && <span className="truncate text-xs text-faint">{p.reasons.join(", ")}</span>}
-                        </p>
-                        {(() => {
-                          const twin = registeredTwin(p.ev, known);
-                          return twin && <p className="mt-1 text-xs text-yellow">{twinWarning(twin)}</p>;
-                        })()}
-                        {people[p.ev.id] && (
-                          <p className="mt-1.5">
-                            <PeopleLine names={people[p.ev.id]} size={20} className="text-xs font-medium text-fg" />
+              <section key={day} aria-label={longDay(day + "T12:00")} className="rounded-[20px] bg-card p-5">
+                <header className="mb-2 flex items-baseline gap-2">
+                  <span className="tnum text-[28px] leading-none font-bold tracking-tight text-fg">{d.getDate()}</span>
+                  <span className="font-semibold text-fg-2 first-letter:uppercase">{WEEKDAYS_SHORT[d.getDay()].replace(".", "")}</span>
+                  <span className="text-muted">{longDay(day + "T12:00").split(" ").slice(2).join(" ")}</span>
+                </header>
+                <div className="divide-y divide-line">
+                  {list.map((p) => {
+                    const kind = activityKind(p.ev, true);
+                    const twin = registeredTwin(p.ev, known);
+                    return (
+                      <article
+                        key={p.ev.id}
+                        className={`flex flex-wrap items-center gap-x-4 gap-y-3 py-3 ${people[p.ev.id] ? "-mx-3 rounded-[14px] border-none bg-accent-soft/50 px-3" : ""}`}
+                      >
+                        <IconTile tone={kind === "exam" ? "danger" : kind === "defense" ? "warning" : people[p.ev.id] && !p.recommended ? "accent" : "secondary"}>
+                          {people[p.ev.id] && !p.recommended ? <Users aria-hidden /> : <Sparkles aria-hidden />}
+                        </IconTile>
+                        <button type="button" onClick={() => onOpen(p.ev.id)} className="min-w-0 flex-1 basis-56 text-left">
+                          <p className="truncate font-semibold text-fg hover:underline">
+                            {p.ev.isExam && <span className="mr-1.5 text-danger-soft-foreground">Examen</span>}
+                            {p.ev.title}
                           </p>
-                        )}
-                      </button>
-                      <div className="flex shrink-0 items-center gap-1 pt-1">
-                        <Button title={`Ignorer ${p.ev.title}`} onClick={() => refuse(p.ev.id, p.ev.title)}>
-                          Ignorer
-                        </Button>
-                        <Button
-                          variant="accent"
-                          disabled={busy === p.ev.id}
-                          onClick={() => accept(p)}
-                          title={writes ? undefined : "Lecture seule"}
-                        >
-                          {p.ev.usesSlots ? "Choisir un créneau" : "S'inscrire"}
-                        </Button>
-                      </div>
-                    </article>
-                  ))}
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span className="tnum text-[13px] text-fg-2">
+                              {hm(p.ev.start)} – {hm(p.ev.end)}
+                            </span>
+                            <ModuleTag code={p.ev.module.code} />
+                            {p.reasons.map((r) => (
+                              <SecondaryChip key={r}>{r}</SecondaryChip>
+                            ))}
+                          </p>
+                          {twin && (
+                            <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-warning-soft-foreground">
+                              <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                              {twinWarning(twin)}
+                            </p>
+                          )}
+                          {people[p.ev.id] && (
+                            <p className="mt-1.5">
+                              <PeopleLine names={people[p.ev.id]} size={22} className="text-xs font-semibold text-fg" />
+                            </p>
+                          )}
+                        </button>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button size="sm" variant="neutral" title={`Ignorer ${p.ev.title}`} onClick={() => refuse(p.ev.id, p.ev.title)}>
+                            Ignorer
+                          </Button>
+                          <Button size="sm" variant="primary" disabled={busy === p.ev.id} onClick={() => accept(p)} title={writes ? undefined : "Lecture seule"}>
+                            {p.ev.usesSlots ? "Choisir un créneau" : "S'inscrire"}
+                          </Button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             );
@@ -195,24 +213,25 @@ export function Inbox({ writes, version, notify, onOpen, onChanged, upcoming }: 
         </div>
       )}
 
-      <div className="mt-8 flex flex-wrap items-start justify-between gap-4 text-[13px]">
+      <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         {skippedTotal > 0 && (
-          <details className="group min-w-64 flex-1">
-            <summary className="cursor-pointer text-muted hover:text-fg">
+          <details className="group min-w-64 flex-1 rounded-[20px] bg-card">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold text-fg-2 hover:text-fg [&::-webkit-details-marker]:hidden">
               {skippedTotal} activité{skippedTotal > 1 ? "s" : ""} écartée{skippedTotal > 1 ? "s" : ""} par tes règles
+              <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
             </summary>
-            <ul className="mt-2 space-y-1 pl-4">
+            <ul className="divide-y divide-line px-5 pb-3">
               {advice.skipped.map((s) => (
-                <li key={s.reason} className="flex justify-between gap-4 text-faint">
+                <li key={s.reason} className="flex justify-between gap-4 py-2 text-[13px] text-fg-2">
                   <span>{s.reason}</span>
-                  <span>{s.count}</span>
+                  <span className="tnum font-semibold text-muted">{s.count}</span>
                 </li>
               ))}
             </ul>
           </details>
         )}
         {refused.length > 0 && (
-          <Button onClick={restore}>
+          <Button variant="neutral" onClick={restore}>
             Réafficher {refused.length} activité{refused.length > 1 ? "s" : ""} ignorée{refused.length > 1 ? "s" : ""}
           </Button>
         )}

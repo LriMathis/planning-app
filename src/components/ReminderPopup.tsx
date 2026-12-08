@@ -7,6 +7,7 @@ import { api, type Popup, type Reminder } from "../lib/api";
 import { applyTheme, knownTheme, loadPrefs } from "../lib/prefs";
 import { moduleColor } from "../lib/colors";
 import { hm } from "../lib/format";
+import { Clock, X } from "lucide-react";
 import { TeamsPopup } from "./TeamsPopup";
 
 /** The card closes by itself after this long; the island folds into its pill. */
@@ -83,28 +84,25 @@ function ActivityPopup({ r }: { r: Reminder }) {
     return (
       <div className="flex h-full items-start justify-center pt-1">
         {open ? (
-          <div className="popup-in w-[440px] rounded-[26px] border border-line-strong bg-card px-5 pt-4 pb-3.5 text-fg">
+          <div className="popup-in w-[440px] rounded-[28px] border border-line-strong bg-card px-5 pt-4 pb-3.5 text-fg">
             <div className="flex items-center gap-3.5">
-              <div
-                className="grid size-[52px] shrink-0 place-items-center rounded-full border-[3px] leading-none"
-                style={{ borderColor: color }}
-              >
+              <div className="grid size-[52px] shrink-0 place-items-center rounded-full border-[3px] border-accent leading-none">
                 <span className="text-center">
-                  <span className="block text-[17px] font-semibold">{minutes}</span>
-                  <span className="text-[10px] text-muted">min</span>
+                  <span className="tnum block text-[17px] font-bold">{minutes}</span>
+                  <span className="text-[10px] font-medium text-muted">min</span>
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                {r.leave && <p className="text-xs font-semibold text-yellow">C'est l'heure d'y aller</p>}
-                <p className="truncate text-base font-semibold">{r.title}</p>
-                <p className="mt-0.5 text-[13px] text-muted">{when}</p>
+                {r.leave && <p className="text-xs font-semibold text-warning-soft-foreground">C'est l'heure d'y aller</p>}
+                <p className="truncate text-base font-bold">{r.title}</p>
+                <p className="tnum mt-0.5 text-[13px] text-fg-2">{when}</p>
               </div>
             </div>
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" onClick={close} className="h-9 rounded-full border border-line-strong px-3.5 text-[13px] text-muted hover:text-fg">
+              <button type="button" onClick={close} className="h-9 rounded-full bg-card-2 px-4 text-[13px] font-semibold text-fg-2 hover:bg-card-3 hover:text-fg">
                 Masquer
               </button>
-              <button type="button" onClick={view} className="h-9 rounded-full px-4 text-[13px] font-semibold text-bg" style={{ background: color }}>
+              <button type="button" onClick={view} className="h-9 rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-foreground shadow-[0_6px_16px_var(--accent-shadow)]">
                 Ouvrir dans Epiplan
               </button>
             </div>
@@ -114,11 +112,11 @@ function ActivityPopup({ r }: { r: Reminder }) {
             type="button"
             onClick={() => setOpen(true)}
             aria-label={`${r.title} ${left(minutes)}. Déplier`}
-            className="popup-in flex h-10 w-[360px] items-center gap-2.5 rounded-full border border-line-strong bg-card pr-2 pl-3.5 text-fg"
+            className="popup-in flex h-10 w-[360px] items-center gap-2.5 rounded-full border border-line-strong bg-card pr-1.5 pl-3.5 text-fg"
           >
-            <span className="size-2 shrink-0 rounded-[3px]" style={{ background: color }} />
-            <span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{r.title}</span>
-            <span className="rounded-full px-2.5 py-1 text-[13px] font-semibold" style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
+            <span className="size-2 shrink-0 rounded-full" style={{ background: color }} />
+            <span className="min-w-0 flex-1 truncate text-left text-[13px] font-semibold">{r.title}</span>
+            <span className="tnum rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-soft-foreground">
               {minutes <= 0 ? "maintenant" : `${minutes} min`}
             </span>
           </button>
@@ -130,20 +128,19 @@ function ActivityPopup({ r }: { r: Reminder }) {
   if (r.style === "center") {
     return (
       <div className="popup-in flex h-full flex-col items-center justify-center rounded-[20px] border border-line-strong bg-card px-7 text-center text-fg">
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-yellow" aria-hidden>
-          <circle cx="12" cy="13" r="8" />
-          <path d="M12 9v4l2.5 2.5M9 2h6" />
-        </svg>
-        <p className="mt-2 text-[13px] font-semibold tracking-wide text-yellow">{r.leave ? "PARS MAINTENANT" : "RAPPEL"}</p>
-        <p className="mt-0.5 max-w-full truncate text-xl font-semibold">{r.title}</p>
-        <p className="mt-1 text-sm text-muted">
+        <span className="grid size-12 place-items-center rounded-[14px] bg-warning-soft text-warning-soft-foreground">
+          <Clock className="size-6" aria-hidden />
+        </span>
+        <p className="mt-2.5 text-xs font-semibold tracking-[0.04em] text-warning-soft-foreground">{r.leave ? "PARS MAINTENANT" : "RAPPEL"}</p>
+        <p className="mt-0.5 max-w-full truncate text-xl font-bold">{r.title}</p>
+        <p className="tnum mt-1 text-sm text-fg-2">
           Commence {left(minutes)} · {r.slot ? `ton créneau ${hours}` : hours}
         </p>
         <div className="mt-5 flex w-full gap-2">
-          <button type="button" onClick={close} className="h-10 flex-1 rounded-[10px] border border-line-strong text-sm text-muted hover:text-fg">
+          <button type="button" onClick={close} className="h-11 flex-1 rounded-[12px] bg-card-2 text-[13px] font-semibold text-fg-2 hover:bg-card-3 hover:text-fg">
             Fermer
           </button>
-          <button type="button" onClick={view} className="h-10 flex-1 rounded-[10px] bg-yellow text-sm font-semibold text-bg">
+          <button type="button" onClick={view} className="h-11 flex-1 rounded-[12px] bg-warning text-sm font-semibold text-warning-foreground">
             Voir l'activité
           </button>
         </div>
@@ -152,35 +149,30 @@ function ActivityPopup({ r }: { r: Reminder }) {
   }
 
   return (
-    <div className="popup-in flex h-full flex-col overflow-hidden rounded-[14px] border border-line-strong bg-card text-fg">
-      <div className="h-1 shrink-0" style={{ background: color }} />
-      <div className="flex flex-1 flex-col gap-2 px-4 pt-3">
+    <div className="popup-in flex h-full flex-col overflow-hidden rounded-[20px] border border-line-strong bg-card text-fg">
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pt-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs tracking-wide text-faint">EPIPLAN · {r.leave ? "PARS MAINTENANT" : "RAPPEL"}</span>
-          <button type="button" onClick={close} aria-label="Fermer" className="grid size-7 place-items-center rounded-md text-faint hover:bg-line hover:text-fg">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-              <path d="M3 3l8 8M11 3l-8 8" />
-            </svg>
+          <span className="text-xs font-semibold tracking-[0.04em] text-muted">EPIPLAN · {r.leave ? "PARS MAINTENANT" : "RAPPEL"}</span>
+          <button type="button" onClick={close} aria-label="Fermer" className="grid size-7 place-items-center rounded-full bg-card-2 text-muted hover:bg-card-3 hover:text-fg">
+            <X className="size-3.5" aria-hidden />
           </button>
         </div>
         <p className="text-[15px] leading-snug">
-          Tu as <strong className="font-semibold">{r.title}</strong>{" "}
-          <span className="font-semibold" style={{ color }}>
-            {left(minutes)}
-          </span>
+          Tu as <strong className="font-bold">{r.title}</strong>{" "}
+          <span className="font-semibold text-accent-soft-foreground">{left(minutes)}</span>
         </p>
-        <p className="text-[13px] text-muted">{when}</p>
+        <p className="tnum text-[13px] text-fg-2">{when}</p>
         <div className="mt-auto mb-3 flex gap-2">
-          <button type="button" onClick={close} className="h-[34px] flex-1 rounded-lg border border-line-strong text-[13px] text-muted hover:text-fg">
+          <button type="button" onClick={close} className="h-9 flex-1 rounded-[12px] bg-card-2 text-[13px] font-semibold text-fg-2 hover:bg-card-3 hover:text-fg">
             OK
           </button>
-          <button type="button" onClick={view} className="h-[34px] flex-1 rounded-lg bg-accent text-[13px] font-semibold text-bg">
+          <button type="button" onClick={view} className="h-9 flex-1 rounded-[12px] bg-accent text-[13px] font-semibold text-accent-foreground shadow-[0_6px_16px_var(--accent-shadow)]">
             Voir l'activité
           </button>
         </div>
       </div>
-      <div className="h-[3px] bg-line" aria-hidden>
-        <div className="popup-countdown h-full bg-faint" style={{ animationDuration: `${CARD_MS}ms` }} />
+      <div className="h-[3px] shrink-0 bg-card-2" aria-hidden>
+        <div className="popup-countdown h-full bg-accent" style={{ animationDuration: `${CARD_MS}ms` }} />
       </div>
     </div>
   );
