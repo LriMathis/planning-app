@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type TeamsAlert, type TeamsMessage } from "../lib/api";
 import { colorFor, firstName, PeopleContext, usePeople } from "../lib/followed";
 import { bannerColorOf, postDate } from "../lib/teams";
+import { MessageCircle, X } from "lucide-react";
 import { Avatar } from "./ui";
 
 /** The card closes by itself after this long (paused while the pointer is on it). */
@@ -64,11 +65,7 @@ function BannerLine({ m }: { m: TeamsMessage }) {
 }
 
 function ChatIcon({ className = "size-3" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-    </svg>
-  );
+  return <MessageCircle className={className} strokeWidth={2.4} aria-hidden />;
 }
 
 /** Avatar with a small chat badge: this is a message, not an activity. */
@@ -76,14 +73,14 @@ function Face({ name, size, badge = "border-card" }: { name: string; size: numbe
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <Avatar name={name} size={size} ring={false} />
-      <span className={`absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border-2 bg-blue text-bg-deep ${badge}`}>
+      <span className={`absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border-2 bg-accent text-accent-foreground ${badge}`}>
         <ChatIcon className="size-2.5" />
       </span>
     </span>
   );
 }
 
-function Rows({ messages, hover = "hover:bg-card" }: { messages: TeamsMessage[]; hover?: string }) {
+function Rows({ messages, hover = "hover:bg-card-2" }: { messages: TeamsMessage[]; hover?: string }) {
   const tint = useTint();
   const rest = messages.length - MAX_ROWS;
   return (
@@ -98,9 +95,9 @@ function Rows({ messages, hover = "hover:bg-card" }: { messages: TeamsMessage[];
                 {m.bannerColor && <span className="size-1.5 rounded-full" style={{ background: lighter(tint(m)) }} aria-hidden />}
                 {m.channel}
               </span>
-              <span className="ml-auto shrink-0 text-xs text-faint">{postDate(m.created)}</span>
+              <span className="ml-auto shrink-0 text-xs text-muted">{postDate(m.created)}</span>
             </p>
-            <p className="truncate text-[13px] text-muted">
+            <p className="truncate text-[13px] text-fg-2">
               {m.bannerTitle && <span className="font-semibold text-fg">{m.bannerTitle} · </span>}
               {m.preview}
             </p>
@@ -108,7 +105,7 @@ function Rows({ messages, hover = "hover:bg-card" }: { messages: TeamsMessage[];
         </div>
       ))}
       {rest > 0 && (
-        <p className="px-3 text-xs text-faint">
+        <p className="px-3 text-xs text-muted">
           et {rest} autre{rest > 1 ? "s" : ""} message{rest > 1 ? "s" : ""}
         </p>
       )}
@@ -137,17 +134,17 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
   const many = messages.length > 1;
   const buttons = (label: string) => (
     <div className="mt-3 flex justify-end gap-2">
-      <button type="button" onClick={close} className="h-9 rounded-full border border-line-strong px-3.5 text-[13px] text-muted hover:text-fg">
+      <button type="button" onClick={close} className="h-9 rounded-full bg-card-2 px-4 text-[13px] font-semibold text-fg-2 hover:bg-card-3 hover:text-fg">
         Masquer
       </button>
-      <button type="button" onClick={open} className="h-9 rounded-full bg-accent px-4 text-[13px] font-semibold text-bg">
+      <button type="button" onClick={open} className="h-9 rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-foreground shadow-[0_6px_16px_var(--accent-shadow)]">
         {label}
       </button>
     </div>
   );
 
   if (!unfolded) {
-    const chip = many ? "var(--color-line-strong)" : tint(m);
+    const chip = many ? "var(--border)" : tint(m);
     const banner = messages.some((x) => x.bannerColor);
     return (
       <div className="flex h-full items-start justify-center pt-1">
@@ -174,7 +171,7 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
           {!many && <span className="min-w-0 flex-1 truncate text-left text-[13px] text-muted">{m.preview}</span>}
           <span
             className={`inline-flex h-7 max-w-[55%] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ${many ? "ml-auto text-muted" : ""}`}
-            style={many ? { background: "var(--color-line)" } : { color: lighter(chip), background: `color-mix(in srgb, ${chip} 20%, transparent)` }}
+            style={many ? { background: "var(--surface-secondary)" } : { color: lighter(chip), background: `color-mix(in srgb, ${chip} 20%, transparent)` }}
           >
             {banner && <span className="size-1.5 shrink-0 rounded-full" style={{ background: lighter(bannerColorOf(messages.find((x) => x.bannerColor)!.bannerColor)) }} aria-hidden />}
             <span className="truncate">{many ? channels(messages) : m.channel}</span>
@@ -187,15 +184,15 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
   if (many)
     return (
       <div className="flex h-full items-start justify-center pt-1">
-        <div className="popup-island w-[460px] rounded-[26px] border border-line-strong bg-card px-2 pt-3.5 pb-3 text-fg">
+        <div className="popup-island w-[460px] rounded-[28px] border border-line-strong bg-card px-2 pt-3.5 pb-3 text-fg">
           <div className="flex items-center justify-between px-3 pb-1">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-faint">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.04em] text-muted">
               <ChatIcon />
               TEAMS · {messages.length} NOUVEAUX
             </span>
-            <span className="text-xs text-faint">{channels(messages)}</span>
+            <span className="text-xs text-muted">{channels(messages)}</span>
           </div>
-          <Rows messages={messages} hover="hover:bg-line" />
+          <Rows messages={messages} hover="hover:bg-card-2" />
           <div className="px-3">{buttons("Ouvrir l'onglet Teams")}</div>
         </div>
       </div>
@@ -203,19 +200,19 @@ function Island({ messages }: { messages: TeamsMessage[] }) {
 
   return (
     <div className="flex h-full items-start justify-center pt-1">
-      <div className="popup-island w-[440px] rounded-[26px] border border-line-strong bg-card px-5 pt-4 pb-3.5 text-fg">
+      <div className="popup-island w-[440px] rounded-[28px] border border-line-strong bg-card px-5 pt-4 pb-3.5 text-fg">
         <div className="flex items-start gap-3.5">
           <Face name={m.author} size={48} />
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2">
-              <span className="truncate text-[15px] font-semibold">{m.author}</span>
-              <span className="shrink-0 rounded-full bg-line px-2 py-0.5 text-xs text-muted">{m.channel}</span>
-              <span className="ml-auto shrink-0 text-xs text-faint">{postDate(m.created)}</span>
+              <span className="truncate text-[15px] font-bold">{m.author}</span>
+              <span className="shrink-0 rounded-full bg-card-2 px-2.5 py-0.5 text-xs font-semibold text-fg-2">{m.channel}</span>
+              <span className="ml-auto shrink-0 text-xs text-muted">{postDate(m.created)}</span>
             </p>
             <div className="mt-1.5">
               <BannerLine m={m} />
             </div>
-            <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-muted">{m.preview}</p>
+            <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-fg-2">{m.preview}</p>
           </div>
         </div>
         {buttons("Ouvrir dans Epiplan")}
@@ -244,61 +241,59 @@ function Card({ messages }: { messages: TeamsMessage[] }) {
   const many = messages.length > 1;
   return (
     <div
-      className="popup-slide flex h-full flex-col overflow-hidden rounded-[14px] border border-line-strong bg-card text-fg"
+      className="popup-slide flex h-full flex-col overflow-hidden rounded-[20px] border border-line-strong bg-card text-fg"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="h-1 shrink-0" style={{ background: many ? "var(--color-accent)" : tint(m) }} />
+      <div className="h-1 shrink-0" style={{ background: many ? "var(--accent)" : tint(m) }} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-2">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-xs tracking-wide text-faint">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.04em] text-muted">
             <ChatIcon />
             EPIPLAN · TEAMS{many ? ` · ${messages.length} NOUVEAUX` : ""}
           </span>
-          <button type="button" onClick={close} aria-label="Fermer" className="grid size-7 place-items-center rounded-md text-faint hover:bg-line hover:text-fg">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-              <path d="M3 3l8 8M11 3l-8 8" />
-            </svg>
+          <button type="button" onClick={close} aria-label="Fermer" className="grid size-7 place-items-center rounded-full bg-card-2 text-muted hover:bg-card-3 hover:text-fg">
+            <X className="size-3.5" aria-hidden />
           </button>
         </div>
         {many ? (
           <div className="-mx-3 flex flex-col">
-            <Rows messages={messages} hover="hover:bg-line/60" />
+            <Rows messages={messages} hover="hover:bg-card-2" />
           </div>
         ) : (
           <>
             <div className="flex items-center gap-2.5">
               <Avatar name={m.author} size={36} ring={false} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{m.author}</p>
-                <p className="text-xs text-faint">
+                <p className="truncate text-sm font-bold">{m.author}</p>
+                <p className="text-xs text-muted">
                   {m.channel} · {postDate(m.created)}
                 </p>
               </div>
             </div>
             {m.bannerColor && m.bannerTitle && (
               <span
-                className="inline-flex h-6 max-w-full items-center gap-1.5 self-start rounded-md border px-2 text-xs font-semibold"
+                className="inline-flex h-6 max-w-full items-center gap-1.5 self-start rounded-full border px-2.5 text-xs font-semibold"
                 style={{ background: `color-mix(in srgb, ${tint(m)} 20%, transparent)`, borderColor: `color-mix(in srgb, ${tint(m)} 55%, transparent)` }}
               >
                 <span className="size-2 shrink-0 rounded-full" style={{ background: lighter(tint(m)) }} aria-hidden />
                 <span className="truncate">{m.bannerTitle}</span>
               </span>
             )}
-            <p className="line-clamp-2 text-[13.5px] leading-snug text-muted">{m.preview}</p>
+            <p className="line-clamp-2 text-[13.5px] leading-snug text-fg-2">{m.preview}</p>
           </>
         )}
         <div className="mt-auto mb-3 flex gap-2">
-          <button type="button" onClick={close} className="h-[34px] flex-1 rounded-lg border border-line-strong text-[13px] text-muted hover:text-fg">
+          <button type="button" onClick={close} className="h-9 flex-1 rounded-[12px] bg-card-2 text-[13px] font-semibold text-fg-2 hover:bg-card-3 hover:text-fg">
             OK
           </button>
-          <button type="button" onClick={open} className="h-[34px] flex-1 rounded-lg bg-accent text-[13px] font-semibold text-bg">
+          <button type="button" onClick={open} className="h-9 flex-1 rounded-[12px] bg-accent text-[13px] font-semibold text-accent-foreground shadow-[0_6px_16px_var(--accent-shadow)]">
             {many ? "Voir les messages" : "Voir le message"}
           </button>
         </div>
       </div>
-      <div className="h-[3px] shrink-0 bg-line" aria-hidden>
-        <div className="popup-countdown h-full bg-faint" style={{ animationDuration: `${CARD_MS}ms`, animationPlayState: paused ? "paused" : "running" }} />
+      <div className="h-[3px] shrink-0 bg-card-2" aria-hidden>
+        <div className="popup-countdown h-full bg-accent" style={{ animationDuration: `${CARD_MS}ms`, animationPlayState: paused ? "paused" : "running" }} />
       </div>
     </div>
   );
@@ -314,14 +309,16 @@ function Center({ messages }: { messages: TeamsMessage[] }) {
   let top: ReactNode;
   if (many)
     top = (
-      <div className="flex flex-col items-center px-7 pt-6 text-center">
-        <span className="grid size-12 place-items-center rounded-full bg-accent/15 text-accent">
-          <ChatIcon className="size-6" />
+      <div className="flex items-center gap-3 px-6 pt-5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-accent-soft text-accent-soft-foreground">
+          <ChatIcon className="size-5" />
         </span>
-        <p className="mt-2 text-[13px] font-semibold tracking-wide text-accent">NOUVEAUX MESSAGES</p>
-        <p className="mt-0.5 text-lg font-semibold">
-          {messages.length} messages dans {channels(messages)}
-        </p>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold tracking-[0.04em] text-accent-soft-foreground">NOUVEAUX MESSAGES</p>
+          <p className="truncate text-base font-bold">
+            {messages.length} messages dans {channels(messages)}
+          </p>
+        </div>
       </div>
     );
   else if (banner)
@@ -338,8 +335,8 @@ function Center({ messages }: { messages: TeamsMessage[] }) {
           <span className="rounded-full border-[3px] border-card">
             <Avatar name={m.author} size={46} ring={false} />
           </span>
-          <p className="mt-1 max-w-full truncate text-[17px] font-semibold">{m.author}</p>
-          <p className="text-[13px] text-muted">
+          <p className="mt-1 max-w-full truncate text-[17px] font-bold">{m.author}</p>
+          <p className="text-[13px] text-fg-2">
             dans {m.channel} · {postDate(m.created)}
           </p>
         </div>
@@ -349,9 +346,9 @@ function Center({ messages }: { messages: TeamsMessage[] }) {
     top = (
       <div className="flex flex-col items-center px-7 pt-6 text-center">
         <Face name={m.author} size={52} badge="border-card" />
-        <p className="mt-2.5 text-[13px] font-semibold tracking-wide text-accent">NOUVEAU MESSAGE</p>
-        <p className="mt-0.5 max-w-full truncate text-[17px] font-semibold">{m.author}</p>
-        <p className="text-[13px] text-muted">
+        <p className="mt-2.5 text-xs font-semibold tracking-[0.04em] text-accent-soft-foreground">NOUVEAU MESSAGE</p>
+        <p className="mt-0.5 max-w-full truncate text-[17px] font-bold">{m.author}</p>
+        <p className="text-[13px] text-fg-2">
           dans {m.channel} · {postDate(m.created)}
         </p>
       </div>
@@ -362,20 +359,20 @@ function Center({ messages }: { messages: TeamsMessage[] }) {
       {top}
       <div className="flex min-h-0 flex-1 flex-col px-6 pb-5">
         {many ? (
-          <div className="mt-3 flex flex-col rounded-[12px] border border-line bg-bg py-1">
-            <Rows messages={messages} hover="hover:bg-card" />
+          <div className="mt-3 flex flex-col rounded-[16px] bg-card-2 py-1">
+            <Rows messages={messages} hover="hover:bg-card-3" />
           </div>
         ) : (
-          <div className="mt-3 rounded-[10px] border border-line bg-bg px-3.5 py-2.5">
+          <div className="mt-3 rounded-[14px] bg-card-2 px-3.5 py-2.5">
             {/* The clamp on the text itself: on the padded box, the next line shows in its padding. */}
             <p className="line-clamp-3 text-[13.5px] leading-normal">{m.preview}</p>
           </div>
         )}
         <div className="mt-auto flex w-full gap-2 pt-4">
-          <button type="button" onClick={close} className="h-10 flex-1 rounded-[10px] border border-line-strong text-sm text-muted hover:text-fg">
+          <button type="button" onClick={close} className="h-10 flex-1 rounded-[12px] bg-card-2 text-[13px] font-semibold text-fg-2 hover:bg-card-3 hover:text-fg">
             Plus tard
           </button>
-          <button type="button" onClick={open} className="h-10 flex-1 rounded-[10px] bg-accent text-sm font-semibold text-bg">
+          <button type="button" onClick={open} className="h-10 flex-1 rounded-[12px] bg-accent text-[13px] font-semibold text-accent-foreground shadow-[0_6px_16px_var(--accent-shadow)]">
             Lire dans Epiplan
           </button>
         </div>
