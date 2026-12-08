@@ -1,5 +1,12 @@
 # Journal des versions
 
+## Non publié
+
+- **Nouvelle apparence**, dans le style HeroUI : fond noir, cartes arrondies, menu latéral en carte avec l'onglet actif en bleu et des compteurs (propositions, messages Teams non lus), boutons et champs de 44 px, onglets segmentés, chips en pilule, anneaux et barres de progression. Police Inter embarquée. Nouveau thème « HeroUI » par défaut ; les autres thèmes restent au choix (ceux qui avaient gardé Tokyo Night par défaut passent une fois à HeroUI).
+- **Semaine** : grille faite maison (plus de SVAR) : bleu inscrit, violet pointillé proposé, orange défense, rouge examen. À côté : prochaine activité, premières propositions et dernier passage de la moulinette.
+- **Mouli** : le dernier passage en grand (anneau, barres par compétence, courbe de progression), les autres en cartes ; filtre « Tous / En échec » en onglets.
+- Popups de rappel et Teams, fiche d'activité et `Ctrl K` dans le même style.
+
 ## 0.3.0 — 2026-12-08
 
 - **Mouli** : nouvelle page (touche `5`, aussi dans `Ctrl K`). Le dernier passage de la moulinette sur chaque projet, le plus récent d'abord : tests réussis sur le total et pourcentage, échecs traduits (erreur de livraison, ne compile pas, aucun test réussi, coding style éliminatoire, plantage), coding style (erreurs, pénalité ou « trop d'erreurs »), couverture. Filtre « En échec seulement ».
