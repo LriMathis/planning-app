@@ -1,4 +1,87 @@
-# Epiplan
+# Epiplan (Android)
+
+Epiplan sur téléphone Android : le même planning my.epitech.eu, le même design HeroUI et les
+mêmes pages (Propositions, Semaine, Modules, Teams, Mouli, Projets, Règles, Paramètres).
+
+Ce repo suit [LriMathis/planning-app](https://github.com/LriMathis/planning-app), l'appli de
+bureau d'origine, et y ajoute la cible Android de Tauri 2. Le code est le même : l'appli de bureau
+se compile toujours depuis ce repo, à l'identique.
+
+## Android
+
+### Installer l'APK
+
+1. Sur le téléphone, ouvre la page [Releases](https://github.com/LuckyTheCookie/epiplan-android/releases)
+   et télécharge `Epiplan-<version>-arm64.apk` (presque tous les téléphones récents) ou
+   `Epiplan-<version>-universal.apk` (tous les processeurs, plus lourd).
+2. Ouvre le fichier. Android demande d'autoriser l'installation depuis le navigateur ou le
+   gestionnaire de fichiers (« sources inconnues ») : accepte pour cette application seulement.
+3. Lance Epiplan et touche « Se connecter à myEpitech ». Autorise les notifications si tu veux
+   les rappels.
+
+Les mises à jour s'installent par-dessus : toutes les versions sont signées avec la même clé.
+
+### Ce qui change par rapport à l'ordinateur
+
+- **Connexion** : la page my.epitech.eu s'ouvre en plein écran dans l'appli, avec le même script
+  que sur ordinateur, et se ferme d'elle-même. Elle tourne dans une WebView Android séparée, sans
+  aucun accès aux commandes de l'appli. La session Microsoft reste mémorisée : quand les jetons
+  expirent, l'appli se reconnecte seule, sans rien afficher.
+- **Inscriptions activées d'office** (sur ordinateur, il faut `EPIPLAN_ENABLE_WRITES=1`). Chaque
+  inscription est toujours vérifiée puis confirmée, avec au plus 5 inscriptions par lancement de
+  l'appli, toutes notées dans `audit.jsonl`.
+- **Fichiers** : `tokens.json`, les règles, `teams.json` et `audit.jsonl` sont dans le stockage
+  privé de l'appli, pas dans `~/.config/epiplan`.
+- **Navigation** : 4 onglets en bas (Propositions, Semaine, Mouli, Teams) et « Plus » pour les
+  autres pages. Le bouton ↻ en haut actualise, « Rechercher » remplace `Ctrl K`, le bouton retour
+  d'Android ferme la fiche ou la recherche ouverte.
+- **Pas sur Android** : barre système, lancement au démarrage, rappels en popup (ce sont des
+  notifications Android), fenêtre transparente, et dans Projets le dossier local, le clonage et
+  l'archivage (les projets, échéances et résultats de moulinette restent).
+- **Notifications** : elles arrivent quand l'appli est ouverte ou en arrière-plan depuis peu.
+  Appli fermée, Android arrête la vérification : pas de notification avant la prochaine ouverture.
+
+### Récupérer les changements de Mathis
+
+```sh
+git remote add upstream https://github.com/LriMathis/planning-app   # une seule fois
+git pull upstream main
+```
+
+Les conflits possibles sont dans `src-tauri/src/lib.rs` (l'ancien `main.rs`) et dans les quelques
+endroits marqués `isAndroid` côté interface.
+
+### Compiler soi-même
+
+Il faut le SDK Android (plateforme 37), le NDK 29, un JDK 21 et Rust avec les cibles Android :
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+export ANDROID_HOME=~/Android/Sdk NDK_HOME=~/Android/Sdk/ndk/29.0.14206865
+npm ci
+npx tauri android build --apk                    # APK universel
+npx tauri android build --apk --split-per-abi --target aarch64   # arm64 seulement
+npx tauri android dev                            # sur un téléphone branché ou un émulateur
+```
+
+La signature n'est jamais dans le repo. En local, la compilation lit
+`~/.config/epiplan-android/keystore.properties` (ou le fichier donné par `EPIPLAN_SIGNING`) :
+
+```properties
+storeFile=/chemin/vers/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+En CI, ce sont les secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`. Sans signature, l'APK de release sort non signé.
+
+Le workflow `.github/workflows/android.yml` lance `npm run check` et compile l'APK arm64 à chaque
+push. Quand une release est publiée, il compile les APK arm64 et universel signés et les attache.
+
+## L'appli de bureau
 
 Application de bureau pour gérer son planning my.epitech.eu : propositions selon tes règles,
 semaine heure par heure, inscriptions vérifiées, notifications et rappels.

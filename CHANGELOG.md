@@ -1,5 +1,16 @@
 # Journal des versions
 
+## Android 1.0.0 — 2026-12-08
+
+Première version Android (repo LuckyTheCookie/epiplan-android), à partir d'Epiplan 1.0.0.
+
+- **Même appli sur téléphone** : même interface HeroUI, mêmes pages, même moteur Rust, compilés avec la cible Android de Tauri 2. APK arm64 et universel dans les releases GitHub.
+- **Connexion** : my.epitech.eu s'ouvre en plein écran dans une WebView Android à part, sans accès aux commandes de l'appli, avec le même script que sur ordinateur. Reconnexion silencieuse avec la session Microsoft gardée.
+- **Inscriptions activées d'office**, avec la même limite (5 par lancement) et le même journal `audit.jsonl`.
+- **Navigation** : 4 onglets et « Plus » en bas, bouton Actualiser en haut, recherche en plein écran, bouton retour d'Android qui ferme la fiche ouverte.
+- Masqué sur Android : barre système, lancement au démarrage, popups, transparence, dossier local des projets (clonage, archivage), raccourcis clavier.
+- Ordinateur et Android : le script de connexion reclique sur « Epitech account » toutes les 4 s (6 fois au plus) tant que la page ne change pas. Sur une machine lente, le premier clic partait avant que le site soit prêt et ne faisait rien.
+
 ## 1.0.0 — 2026-12-08
 
 - **Nouvelle apparence**, dans le style HeroUI : fond noir, cartes arrondies, menu latéral en carte avec l'onglet actif en bleu et des compteurs (propositions, messages Teams non lus), boutons et champs de 44 px, onglets segmentés, chips en pilule, anneaux et barres de progression. Police Inter embarquée. Nouveau thème « HeroUI » par défaut ; les autres thèmes restent au choix (ceux qui avaient gardé Tokyo Night par défaut passent une fois à HeroUI).
