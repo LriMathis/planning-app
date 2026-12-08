@@ -194,7 +194,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 >
                     {perm === "granted" ? (
                         <Button
-                            variant="outline"
+                            variant="neutral"
                             onClick={() =>
                                 notify(
                                     "Epiplan",
@@ -206,7 +206,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                         </Button>
                     ) : (
                         <Button
-                            variant="outline"
+                            variant="neutral"
                             onClick={() => askPermission().then(setPerm)}
                         >
                             Autoriser
@@ -266,7 +266,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                             onChange={(v) => setPrefs({ reminderPopup: v })}
                         />
                         <Button
-                            variant="outline"
+                            variant="neutral"
                             onClick={() =>
                                 prefs.reminderPopup === "none"
                                     ? notify("Dans 5 min", "Mid-term ORGANIZED\nTon créneau : exemple")
@@ -376,7 +376,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     hint="Les fait réapparaître dans Propositions."
                 >
                     <Button
-                        variant="outline"
+                        variant="neutral"
                         onClick={async () => {
                             await api.setRefused([]);
                             toast("Activités ignorées réaffichées");
@@ -389,7 +389,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     label="Historique des notifications"
                     hint="La prochaine vérification repartira de zéro, sans rien annoncer."
                 >
-                    <Button variant="outline" onClick={forget}>
+                    <Button variant="neutral" onClick={forget}>
                         Effacer
                     </Button>
                 </FieldRow>

@@ -119,7 +119,7 @@ export function ProjectsSettings({ toast, onChanged }: { toast: (text: string) =
         label="Archiver maintenant"
         hint="Range tout de suite les projets dont la défense est passée, même si l'archivage automatique est désactivé."
       >
-        <Button variant="outline" disabled={busy || !saved.root} onClick={archiveNow}>
+        <Button variant="neutral" disabled={busy || !saved.root} onClick={archiveNow}>
           {busy ? "Archivage…" : "Archiver maintenant"}
         </Button>
       </FieldRow>

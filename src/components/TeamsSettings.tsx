@@ -56,7 +56,7 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
           <div className="flex flex-wrap items-center justify-end gap-2">
             {status.relayConfigured && (
               <Button
-                variant="outline"
+                variant="neutral"
                 onClick={async () => {
                   await api.teamsSetRelay(null);
                   await reload();
@@ -66,7 +66,7 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
                 Retirer le relais
               </Button>
             )}
-            <Button variant={status.relayConfigured ? "outline" : "primary"} disabled={requesting} onClick={requestRelay}>
+            <Button variant={status.relayConfigured ? "neutral" : "primary"} disabled={requesting} onClick={requestRelay}>
               {requesting ? "Demande en cours…" : status.relayConfigured ? "Nouvelle clé" : "Demander une URL au relais"}
             </Button>
           </div>
@@ -82,7 +82,7 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
                   className="w-72! max-w-full"
                 />
                 <Button
-                  variant="outline"
+                  variant="neutral"
                   onClick={async () => {
                     if (!relayUrl.trim()) return;
                     await api.teamsSetRelay(relayUrl.trim());
@@ -111,10 +111,10 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
       >
         <div className="flex flex-wrap items-center gap-2">
           <Select label="Style des notifications Teams" value={prefs.teamsPopupStyle} options={POPUP_STYLES} onChange={(v) => setPrefs({ teamsPopupStyle: v })} />
-          <Button variant="outline" onClick={() => test(1)}>
+          <Button variant="neutral" onClick={() => test(1)}>
             Tester
           </Button>
-          <Button variant="outline" onClick={() => test(3)} title="Trois messages arrivés d'un coup">
+          <Button variant="neutral" onClick={() => test(3)} title="Trois messages arrivés d'un coup">
             Tester à 3
           </Button>
         </div>
