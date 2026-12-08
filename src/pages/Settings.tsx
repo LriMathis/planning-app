@@ -15,10 +15,12 @@ import {
     FieldRow,
     Kbd,
     PageHeader,
+    Pill,
     Section,
     Select,
     Switch,
 } from "../components/ui";
+import { Check } from "lucide-react";
 
 type Props = { writes: boolean; toast: (text: string) => void; onChanged: () => void };
 
@@ -91,19 +93,19 @@ export function Settings({ writes, toast, onChanged }: Props) {
     };
 
     return (
-        <div className="space-y-8 pb-10">
+        <div className="space-y-4 pb-10">
             <PageHeader
                 title="Paramètres"
                 sub="Apparence, notifications et fonctionnement de l'app. Tes règles sont dans Règles."
             />
 
             <Section title="Apparence">
-                <div className="px-4 py-4">
-                    <p className="mb-3 text-[13px] text-fg">Thème</p>
+                <div className="px-4 py-3">
+                    <p className="mb-3 font-medium text-fg">Thème</p>
                     <div
                         role="radiogroup"
                         aria-label="Thème"
-                        className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+                        className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-2"
                     >
                         {THEMES.map((t) => (
                             <button
@@ -112,29 +114,32 @@ export function Settings({ writes, toast, onChanged }: Props) {
                                 role="radio"
                                 aria-checked={prefs.theme === t.id}
                                 onClick={() => setPrefs({ theme: t.id })}
-                                className={`flex items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
+                                className={`relative flex items-center gap-3 rounded-[14px] px-3 py-3 text-left transition-colors ${
                                     prefs.theme === t.id
-                                        ? "border-accent bg-accent/10"
-                                        : "border-line hover:border-line-strong"
+                                        ? "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent)]"
+                                        : "bg-card-2 hover:bg-card-3"
                                 }`}
                             >
                                 <span className="flex -space-x-1.5" aria-hidden>
                                     {t.swatch.map((c) => (
                                         <span
                                             key={c}
-                                            className="size-4 rounded-full border border-line-strong"
+                                            className="size-5 rounded-full border-2 border-card-2"
                                             style={{ background: c }}
                                         />
                                     ))}
                                 </span>
-                                <span className="min-w-0">
-                                    <span className="block truncate text-[13px] text-fg">
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-semibold text-fg">
                                         {t.label}
                                     </span>
-                                    <span className="block text-[11px] text-faint">
+                                    <span className="block text-xs text-muted">
                                         {t.hint}
                                     </span>
                                 </span>
+                                {prefs.theme === t.id && (
+                                    <Check className="size-4 shrink-0 text-accent-soft-foreground" aria-hidden />
+                                )}
                             </button>
                         ))}
                     </div>
@@ -158,7 +163,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     label="Heures affichées dans la semaine"
                     hint="La grille s'élargit si une activité tombe en dehors."
                 >
-                    <span className="flex items-center gap-2 text-[13px] text-muted">
+                    <span className="flex items-center gap-2 text-fg-2">
                         <Select
                             label="Début"
                             value={prefs.hourStart}
@@ -351,10 +356,9 @@ export function Settings({ writes, toast, onChanged }: Props) {
                             : "Lance l'app avec EPIPLAN_ENABLE_WRITES=1 pour pouvoir t'inscrire. Le lanceur du menu le fait déjà."
                     }
                 >
-                    <span
-                        className={`size-2 rounded-full ${writes ? "bg-green" : "bg-yellow"}`}
-                        aria-hidden
-                    />
+                    <Pill tone={writes ? "ok" : "warn"}>
+                        {writes ? "Activées" : "Lecture seule"}
+                    </Pill>
                 </FieldRow>
             </Section>
 
@@ -363,7 +367,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     label="Dossier de configuration"
                     hint="Règles, jetons de connexion (lisibles par toi seul) et journal des inscriptions."
                 >
-                    <code className="text-xs text-muted">
+                    <code className="rounded-[8px] bg-card-2 px-2 py-1 font-mono text-xs text-fg-2">
                         ~/.config/epiplan
                     </code>
                 </FieldRow>
@@ -410,12 +414,12 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     {SHORTCUTS.map((s) => (
                         <li
                             key={s.label + s.keys.join()}
-                            className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-[13px]"
+                            className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]"
                         >
-                            <span className="text-muted">
+                            <span className="text-fg-2">
                                 {s.label}
                                 {s.where && (
-                                    <span className="text-faint">
+                                    <span className="text-muted">
                                         {" "}
                                         ({s.where})
                                     </span>
@@ -431,7 +435,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 </ul>
             </Section>
 
-            <p className="text-center text-xs text-faint">
+            <p className="text-center text-xs text-muted">
                 Planning 0.2.3, données my.epitech.eu
             </p>
         </div>

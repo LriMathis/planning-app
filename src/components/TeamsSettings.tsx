@@ -6,9 +6,7 @@ import { api, type TeamsStatus } from "../lib/api";
 import { notify } from "../lib/notify";
 import { POPUP_STYLES, usePrefs } from "../lib/prefs";
 import { sampleMessages } from "../lib/teams";
-import { Button, FieldRow, Section, Select, Switch } from "./ui";
-
-const input = "h-8 w-72 rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none focus:border-accent";
+import { Button, FieldRow, Section, Select, Switch, TextInput } from "./ui";
 
 export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
   const { prefs, setPrefs } = usePrefs();
@@ -54,8 +52,8 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
         label="Relais Teams"
         hint="Le relais vérifie ta session my.epitech.eu et te donne ta propre clé. Redemander remplace l'ancienne."
       >
-        <div className="flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {status.relayConfigured && (
               <Button
                 variant="outline"
@@ -72,16 +70,16 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
               {requesting ? "Demande en cours…" : status.relayConfigured ? "Nouvelle clé" : "Demander une URL au relais"}
             </Button>
           </div>
-          {requestError && <p className="max-w-72 text-right text-[12px] text-red">{requestError}</p>}
+          {requestError && <p className="max-w-72 text-right text-xs text-danger-soft-foreground">{requestError}</p>}
           {!status.relayConfigured &&
             (manual ? (
               <div className="flex items-center gap-2">
-                <input
+                <TextInput
                   aria-label="URL du relais"
                   placeholder="https://…workers.dev/messages?key=…"
                   value={relayUrl}
                   onChange={(e) => setRelayUrl(e.target.value)}
-                  className={input}
+                  className="w-72! max-w-full"
                 />
                 <Button
                   variant="outline"
@@ -98,7 +96,7 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
                 </Button>
               </div>
             ) : (
-              <button type="button" className="text-[12px] text-muted underline-offset-2 hover:underline" onClick={() => setManual(true)}>
+              <button type="button" className="text-xs font-semibold text-accent-soft-foreground underline-offset-2 hover:underline" onClick={() => setManual(true)}>
                 Saisir une URL à la main
               </button>
             ))}
@@ -111,7 +109,7 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
         label="Style des notifications"
         hint="Comme les rappels : une île, une carte ou une fenêtre au centre. Plusieurs messages d'un coup sont regroupés dans un seul popup."
       >
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select label="Style des notifications Teams" value={prefs.teamsPopupStyle} options={POPUP_STYLES} onChange={(v) => setPrefs({ teamsPopupStyle: v })} />
           <Button variant="outline" onClick={() => test(1)}>
             Tester

@@ -124,7 +124,7 @@ export function Sidebar({ page, onPage, profile, weekStart, onPickDay, writes, v
               {count > 0 && (
                 <span
                   className={`tnum grid h-[22px] min-w-[22px] place-items-center rounded-full px-[7px] text-xs font-semibold ${
-                    active ? "bg-white/25 text-white" : n.key === "teams" ? "bg-danger text-danger-foreground" : "bg-accent-soft text-accent-soft-foreground"
+                    active ? "bg-accent-foreground/20 text-accent-foreground" : n.key === "teams" ? "bg-danger text-danger-foreground" : "bg-accent-soft text-accent-soft-foreground"
                   }`}
                   aria-label={n.key === "teams" ? `${count} nouveaux messages` : `${count} propositions`}
                 >
