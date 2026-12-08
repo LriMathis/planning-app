@@ -3,7 +3,8 @@ import { api } from "../lib/api";
 import { sameName } from "../lib/followed";
 import { parsePromotion, promotionLabel } from "../lib/promotions";
 import type { Settings } from "../lib/types";
-import { Avatar, Button, FieldRow, PageHeader, Section, Switch } from "../components/ui";
+import { X } from "lucide-react";
+import { Avatar, Button, FieldRow, PageHeader, Section, Switch, TextInput } from "../components/ui";
 
 type Props = {
   settings: Settings;
@@ -22,20 +23,20 @@ const LISTS = [
 type ListKey = (typeof LISTS)[number]["key"];
 
 function Chips({ words, tone, onRemove, avatars }: { words: string[]; tone: "accent" | "red"; onRemove: (w: string) => void; avatars?: boolean }) {
-  if (words.length === 0) return <p className="text-[13px] text-faint">Aucun pour l'instant.</p>;
+  if (words.length === 0) return <p className="text-[13px] text-muted">Aucun pour l'instant.</p>;
   return (
     <div className="flex flex-wrap gap-2">
       {words.map((w) => (
         <span
           key={w}
-          className={`inline-flex h-7 items-center gap-1.5 rounded-md border pr-1 text-[13px] ${avatars ? "pl-1" : "pl-2.5"} ${
-            tone === "accent" ? "border-accent/40 bg-accent/10 text-fg" : "border-red/40 bg-red/10 text-fg"
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full pr-1 text-[13px] font-semibold ${avatars ? "pl-1" : "pl-3"} ${
+            tone === "accent" ? "bg-accent-soft text-accent-soft-foreground" : "bg-danger-soft text-danger-soft-foreground"
           }`}
         >
-          {avatars && <Avatar name={w} size={20} ring={false} />}
+          {avatars && <Avatar name={w} size={24} ring={false} />}
           {w}
-          <button type="button" onClick={() => onRemove(w)} className="grid size-5 place-items-center rounded text-faint hover:bg-line hover:text-fg" aria-label={`Retirer ${w}`}>
-            ✕
+          <button type="button" onClick={() => onRemove(w)} className="grid size-6 place-items-center rounded-full opacity-80 hover:bg-white/10 hover:opacity-100" aria-label={`Retirer ${w}`}>
+            <X className="size-3.5" aria-hidden />
           </button>
         </span>
       ))}
@@ -54,14 +55,14 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
 function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
     <label className="flex items-center justify-between gap-4 px-4 py-3">
-      <span className="text-[13px] text-fg">{label}</span>
-      <input
+      <span className="font-medium text-fg">{label}</span>
+      <TextInput
         type="number"
         value={value}
         min={min}
         max={max}
         onChange={(e) => onChange(Math.min(max, Math.max(min, Number(e.target.value) || min)))}
-        className="h-8 w-20 rounded-md border border-line bg-bg px-2 text-right text-[13px] text-fg outline-none focus:border-accent"
+        className="tnum w-24! text-right"
       />
     </label>
   );
@@ -127,7 +128,7 @@ export function Rules({ settings, myCursus, notify, onSaved }: Props) {
   };
 
   return (
-    <div className="space-y-8 pb-16">
+    <div className="space-y-4 pb-16">
       <PageHeader title="Règles" sub="Ce qui t'est proposé et ce qui est masqué. Elles sont enregistrées dans rules.md." />
       {LISTS.map((list) => (
         <Section key={list.key} title={list.title} hint={list.hint}>
@@ -138,12 +139,12 @@ export function Rules({ settings, myCursus, notify, onSaved }: Props) {
               avatars={list.key === "people"}
               onRemove={(w) => remove(list.key, w)}
             />
-            <input
+            <TextInput
               value={input[list.key] ?? ""}
               onChange={(e) => setInput((i) => ({ ...i, [list.key]: e.target.value }))}
               onKeyDown={add(list.key)}
               placeholder={list.placeholder}
-              className="h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none focus:border-accent"
+              aria-label={list.title}
             />
           </div>
         </Section>
@@ -154,7 +155,7 @@ export function Rules({ settings, myCursus, notify, onSaved }: Props) {
         hint="Choisis les personnes suivies dont tu veux voir le planning dans Semaine. Il est reconstitué à partir des listes d'inscrits : seulement les activités de ton cursus et semestre, l'intranet refuse les autres. Reste dans l'app, n'est pas écrit dans rules.md."
       >
         {draft.people.length === 0 ? (
-          <p className="px-4 py-3 text-[13px] text-faint">Ajoute d'abord des personnes à suivre.</p>
+          <p className="px-4 py-3 text-[13px] text-muted">Ajoute d'abord des personnes à suivre.</p>
         ) : (
           draft.people.map((name) => (
             <FieldRow key={name} label={name}>
@@ -170,30 +171,30 @@ export function Rules({ settings, myCursus, notify, onSaved }: Props) {
       >
         <div className="space-y-3 px-4 py-3">
           {(draft.promotions ?? []).length === 0 ? (
-            <p className="text-[13px] text-faint">Aucune pour l'instant.</p>
+            <p className="text-[13px] text-muted">Aucune pour l'instant.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {(draft.promotions ?? []).map((p) => (
-                <span key={p} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-accent/40 bg-accent/10 pr-1 pl-2.5 text-[13px] text-fg">
+                <span key={p} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-soft pr-1 pl-3 text-[13px] font-semibold text-accent-soft-foreground">
                   {promotionLabel(p, myCursus)}
                   <button
                     type="button"
                     onClick={() => patch({ promotions: (draft.promotions ?? []).filter((x) => x !== p) })}
-                    className="grid size-5 place-items-center rounded text-faint hover:bg-line hover:text-fg"
+                    className="grid size-6 place-items-center rounded-full opacity-80 hover:bg-white/10 hover:opacity-100"
                     aria-label={`Retirer ${promotionLabel(p, myCursus)}`}
                   >
-                    ✕
+                    <X className="size-3.5" aria-hidden />
                   </button>
                 </span>
               ))}
             </div>
           )}
-          <input
+          <TextInput
             value={promoInput}
             onChange={(e) => setPromoInput(e.target.value)}
             onKeyDown={addPromotion}
             placeholder="Année de promotion (2029), puis Entrée"
-            className="h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none focus:border-accent"
+            aria-label="Ajouter une promotion"
           />
         </div>
       </Section>
@@ -211,10 +212,12 @@ export function Rules({ settings, myCursus, notify, onSaved }: Props) {
       </Section>
 
       {dirty && (
-        <div className="sticky bottom-4 flex items-center justify-between gap-4 rounded-lg border border-line-strong bg-card/95 px-4 py-3 shadow-xl backdrop-blur-md">
-          <p className="text-[13px] text-muted">Modifications non enregistrées</p>
+        <div className="popup-in sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card-2/95 px-5 py-3 shadow-overlay backdrop-blur-md">
+          <p className="font-semibold text-fg">Modifications non enregistrées</p>
           <div className="flex gap-2">
-            <Button onClick={() => setDraft(settings)}>Annuler</Button>
+            <Button variant="ghost" onClick={() => setDraft(settings)}>
+              Annuler
+            </Button>
             <Button variant="primary" disabled={saving} onClick={save}>
               Enregistrer
             </Button>
