@@ -40,7 +40,9 @@ const INIT_JS: &str = r#"(() => {
     localStorage.removeItem("@account");
     sessionStorage.setItem("planning-app:cleared", "1");
   }
-  let clicked = false;
+  // Once per window too: the site logs in by redirect, so this page is loaded again on the way
+  // back from Microsoft, and a second click would start the login over and over.
+  let clicked = sessionStorage.getItem("planning-app:clicked") === "1";
   const timer = setInterval(() => {
     let account = null;
     try { account = JSON.parse(localStorage.getItem("@account") || "null"); } catch (e) {}
@@ -51,10 +53,15 @@ const INIT_JS: &str = r#"(() => {
       return;
     }
     if (!clicked && document.body) {
-      // The site's "Office 365" button starts the Microsoft login. Clicked for the user too:
-      // there is no other choice to make on that page.
-      const button = [...document.querySelectorAll("button, a")].find((b) => /office\s*365/i.test(b.textContent || ""));
-      if (button) { clicked = true; button.click(); }
+      // The site's "Epitech account" button (once "Epitech account · Office 365") starts the
+      // Microsoft login. Clicked for the user too: the email/password form is not for students.
+      const button = [...document.querySelectorAll("button")].find((b) =>
+        /epitech account|compte epitech|office\s*365/i.test(b.textContent || ""));
+      if (button) {
+        clicked = true;
+        sessionStorage.setItem("planning-app:clicked", "1");
+        button.click();
+      }
     }
   }, 250);
 })();"#;
@@ -78,10 +85,18 @@ fn data_dir(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_local_data_dir().ok().map(|d| d.join("login-webview"))
 }
 
+/// Written once a sign-in succeeded: only then can the window's Microsoft session renew hidden.
+fn marker(app: &AppHandle) -> Option<PathBuf> {
+    data_dir(app).map(|d| d.join("signed-in"))
+}
+
 fn finish(app: &AppHandle, result: Result<(), String>) {
     let state = app.state::<LoginState>();
     if result.is_ok() {
         state.silent_failed.store(false, Ordering::SeqCst);
+        if let Some(m) = marker(app) {
+            let _ = std::fs::write(m, b"");
+        }
     }
     for tx in lock(&state.waiting).drain(..) {
         let _ = tx.send(result.clone());
@@ -165,7 +180,7 @@ fn wait(rx: std::sync::mpsc::Receiver<Result<(), String>>, timeout: Duration) ->
 /// Runs on a blocking thread (never the main one), so waiting here does not freeze the UI.
 pub fn silent(app: &AppHandle, reason: &str) -> Result<(), String> {
     let state = app.state::<LoginState>();
-    let never_signed_in = data_dir(app).is_none_or(|d| !d.exists());
+    let never_signed_in = marker(app).is_none_or(|m| !m.exists());
     if never_signed_in || state.silent_failed.load(Ordering::SeqCst) {
         give_up(app);
         return Err(NOT_SIGNED_IN.into());
