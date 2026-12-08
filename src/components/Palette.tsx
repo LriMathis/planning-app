@@ -4,6 +4,7 @@ import { hm, shortDay } from "../lib/format";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { fold } from "../lib/text";
 import type { WeekItem } from "../lib/types";
+import { CornerDownLeft, Search } from "lucide-react";
 import { Kbd, useDialogFocus } from "./ui";
 
 export type Command = { id: string; label: string; hint?: string; group: string; run: () => void; color?: string };
@@ -15,7 +16,7 @@ function Overlay({ label, onClose, children }: { label: string; onClose: () => v
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-[2px]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -24,7 +25,7 @@ function Overlay({ label, onClose, children }: { label: string; onClose: () => v
         aria-modal="true"
         tabIndex={-1}
         aria-label={label}
-        className="panel-in w-full max-w-xl overflow-hidden rounded-lg border border-line-strong bg-card shadow-2xl outline-none"
+        className="dialog-in w-full max-w-xl overflow-hidden rounded-[20px] bg-card shadow-overlay outline-none"
       >
         {children}
       </div>
@@ -83,6 +84,8 @@ export function Palette({
   let lastGroup = "";
   return (
     <Overlay label="Recherche" onClose={onClose}>
+      <div className="flex items-center gap-3 border-b border-line px-5">
+      <Search className="size-[18px] shrink-0 text-muted" aria-hidden />
       <input
         ref={input}
         value={q}
@@ -106,10 +109,12 @@ export function Palette({
         aria-autocomplete="list"
         aria-controls="palette-results"
         aria-activedescendant={results[active] ? `palette-opt-${active}` : undefined}
-        className="h-12 w-full border-b border-line bg-transparent px-4 text-[15px] text-fg outline-none"
+        className="h-14 min-w-0 flex-1 bg-transparent text-base text-fg outline-none focus-visible:outline-none"
       />
+      <Kbd>Échap</Kbd>
+      </div>
       {/* WAI-ARIA combobox: focus stays in the input, which points at the active option. */}
-      <div id="palette-results" role="listbox" aria-label="Résultats" className="max-h-[50vh] overflow-y-auto py-1">
+      <div id="palette-results" role="listbox" aria-label="Résultats" className="max-h-[50vh] overflow-y-auto p-2">
         {results.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted">Aucun résultat pour « {q} ».</p>}
         {results.map((c, i) => {
           const header = c.group !== lastGroup ? c.group : null;
@@ -117,7 +122,7 @@ export function Palette({
           return (
             <div key={c.id} role="presentation">
               {header && (
-                <p role="presentation" className="px-4 pt-2.5 pb-1 text-[11px] font-medium text-faint">
+                <p role="presentation" className="px-3 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.04em] text-muted uppercase">
                   {header}
                 </p>
               )}
@@ -129,17 +134,18 @@ export function Palette({
                 onMouseEnter={() => setActive(i)}
                 onClick={() => run(c)}
                 onKeyDown={(e) => e.key === "Enter" && run(c)}
-                className={`flex cursor-pointer items-center gap-3 px-4 py-2 text-[13px] ${i === active ? "bg-line-strong/60 text-fg" : "text-muted"}`}
+                className={`flex h-11 cursor-pointer items-center gap-3 rounded-[12px] px-3 ${i === active ? "bg-accent text-accent-foreground" : "text-fg-2"}`}
               >
-                {c.color && <span className="size-2 shrink-0 rounded-[3px]" style={{ background: c.color }} />}
-                <span className="min-w-0 flex-1 truncate">{c.label}</span>
-                {c.hint && <span className="shrink-0 text-xs text-faint">{c.hint}</span>}
+                {c.color && <span className="size-2 shrink-0 rounded-full" style={{ background: c.color }} />}
+                <span className="min-w-0 flex-1 truncate font-medium">{c.label}</span>
+                {c.hint && <span className={`shrink-0 text-xs ${i === active ? "opacity-85" : "text-muted"}`}>{c.hint}</span>}
+                {i === active && <CornerDownLeft className="size-3.5 shrink-0" aria-hidden />}
               </div>
             </div>
           );
         })}
       </div>
-      <p className="flex gap-4 border-t border-line px-4 py-2 text-[11px] text-faint">
+      <p className="flex gap-4 border-t border-line px-5 py-3 text-xs text-muted">
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> choisir
@@ -158,16 +164,16 @@ export function Palette({
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   return (
     <Overlay label="Raccourcis clavier" onClose={onClose}>
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-[15px] font-medium text-fg">Raccourcis clavier</h2>
+      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <h2 className="text-lg font-bold text-fg">Raccourcis clavier</h2>
         <Kbd>Échap</Kbd>
       </div>
-      <ul className="max-h-[60vh] overflow-y-auto py-1">
+      <ul className="max-h-[60vh] overflow-y-auto p-2">
         {SHORTCUTS.map((s) => (
-          <li key={s.label + s.keys.join()} className="flex items-center justify-between gap-3 px-4 py-1.5 text-[13px]">
-            <span className="text-muted">
+          <li key={s.label + s.keys.join()} className="flex items-center justify-between gap-3 rounded-[12px] px-3 py-2 text-[13px] hover:bg-card-2">
+            <span className="text-fg-2">
               {s.label}
-              {s.where && <span className="text-faint"> ({s.where})</span>}
+              {s.where && <span className="text-muted"> ({s.where})</span>}
             </span>
             <span className="flex gap-1">
               {s.keys.map((k) => (

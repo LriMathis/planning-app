@@ -89,17 +89,17 @@ export function ProjectsSettings({ toast, onChanged }: { toast: (text: string) =
   return (
     <Section title="Projets">
       <div className="space-y-4 px-4 py-3">
-        <label className="block space-y-1.5">
+        <label htmlFor="projects-root" className="block space-y-1.5">
           <span className="block font-medium text-fg">Dossier des projets</span>
           <span className="block text-[13px] text-muted">
             Epiplan y retrouve tes projets (sous-dossiers compris, sur 4 niveaux) et y clone les nouveaux. ~ accepté.
           </span>
-          <TextInput value={root} onChange={(e) => setRoot(e.target.value)} placeholder="~/Documents/epitech" className="font-mono sm:w-80!" />
+          <TextInput id="projects-root" value={root} onChange={(e) => setRoot(e.target.value)} placeholder="~/Documents/epitech" className="font-mono sm:w-80!" />
         </label>
-        <label className="block space-y-1.5">
+        <label htmlFor="projects-archive" className="block space-y-1.5">
           <span className="block font-medium text-fg">Dossier d'archive</span>
           <span className="block text-[13px] text-muted">Dans le dossier des projets. Un projet y garde le même chemin.</span>
-          <TextInput value={archive} onChange={(e) => setArchive(e.target.value)} placeholder="archive" className="font-mono sm:w-80!" />
+          <TextInput id="projects-archive" value={archive} onChange={(e) => setArchive(e.target.value)} placeholder="archive" className="font-mono sm:w-80!" />
         </label>
         <Button variant="primary" disabled={!changed} onClick={() => save({ root: root.trim() || null, archive: archive.trim() }, "Dossiers enregistrés")}>
           Enregistrer

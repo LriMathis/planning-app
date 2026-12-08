@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useCached } from "../lib/cache";
-import { EXAM_COLOR, moduleColor } from "../lib/colors";
+import { Clock, Layers, TriangleAlert, Users } from "lucide-react";
+import { activityKind, KIND_COLORS, moduleColor } from "../lib/colors";
 import { hm, longDay } from "../lib/format";
 import { reloadedSlot } from "../lib/slots";
 import { registeredTwin, twinWarning, weekRange } from "../lib/twins";
 import type { ActionResult, Conflict, EventDetail, EventView, WeekItem } from "../lib/types";
 import { Attendees } from "./Attendees";
-import { Button, Panel, Pill } from "./ui";
+import { Bar, Button, CloseButton, Panel, Pill } from "./ui";
 
 type Props = {
   eventId: number;
@@ -100,8 +101,9 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
   if (!detail) {
     return (
       <Panel label="Activité" onClose={onClose}>
-        <div className="p-6 text-[13px]">
-          {(error ?? loadError) ? <p className="text-red">{error ?? loadError}</p> : <p className="text-muted">Chargement…</p>}
+        <div className="flex items-center justify-between gap-3 px-6 pt-5">
+          {(error ?? loadError) ? <p className="text-danger-soft-foreground">{error ?? loadError}</p> : <p className="text-muted">Chargement…</p>}
+          <CloseButton onClick={onClose} />
         </div>
       </Panel>
     );
@@ -109,7 +111,7 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
 
   const ev = detail.event;
   const status = statusOf(ev);
-  const color = ev.isExam ? EXAM_COLOR : moduleColor(ev.module.code);
+  const kind = activityKind(ev, false);
   const mySlot = detail.slots.find((s) => s.mine);
   /** Start of the block open to booking, when the slots fill in order. */
   const openSlot = detail.slots.find((s) => !s.taken && !s.locked);
@@ -146,61 +148,68 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
 
   return (
     <Panel label={ev.title} onClose={onClose}>
-      <div className="h-1 shrink-0" style={{ background: color }} />
-      <div className="flex items-start justify-between gap-3 px-6 pt-5">
-        <div className="min-w-0">
-          {ev.isExam && <p className="mb-1 text-xs font-medium text-red">Examen</p>}
-          <h2 className="text-lg leading-snug font-medium text-fg">{ev.title}</h2>
+      <div className="flex items-start justify-between gap-3 px-6 pt-6">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {kind !== "other" && kind !== "registered" && (
+              <span
+                className="inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold"
+                style={{ background: `color-mix(in srgb, ${KIND_COLORS[kind].fill} 20%, transparent)`, color: KIND_COLORS[kind].text }}
+              >
+                {KIND_COLORS[kind].label}
+              </span>
+            )}
+            <Pill tone={status.tone}>{status.label}</Pill>
+          </div>
+          <h2 className="text-xl leading-snug font-bold tracking-tight text-fg">{ev.title}</h2>
         </div>
-        <Button title="Fermer (Échap)" onClick={onClose}>
-          ✕
-        </Button>
+        <CloseButton onClick={onClose} />
       </div>
 
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
-        <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2.5 text-[13px]">
-          <dt className="text-faint">Quand</dt>
-          <dd className="text-fg">
-            {longDay(ev.start)}, {hm(ev.start)}–{hm(ev.end)}
-          </dd>
-          <dt className="text-faint">Module</dt>
-          <dd className="text-fg">
-            <span className="mr-2 inline-block size-2 rounded-[3px]" style={{ background: moduleColor(ev.module.code) }} />
-            {ev.module.name}
-            <span className="block text-xs text-faint">
-              {ev.module.code}
-              {detail.moduleRegistered ? ", tu y es inscrit" : ", tu n'y es pas inscrit"}
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div className="space-y-3 rounded-[16px] bg-card-2 p-4 text-fg-2">
+          <p className="flex items-center gap-2.5">
+            <Clock className="size-4 shrink-0 text-muted" aria-hidden />
+            <span className="tnum">
+              {longDay(ev.start)} · {hm(ev.start)} – {hm(ev.end)}
             </span>
-          </dd>
-          <dt className="text-faint">Statut</dt>
-          <dd>
-            <Pill tone={status.tone}>{status.label}</Pill>
-          </dd>
+          </p>
+          <div className="flex items-start gap-2.5">
+            <Layers className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+            <p className="min-w-0">
+              <span className="block text-fg">{ev.module.name}</span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+                <span className="size-2 rounded-full" style={{ background: moduleColor(ev.module.code) }} />
+                {ev.module.code}
+                {detail.moduleRegistered ? ", tu y es inscrit" : ", tu n'y es pas inscrit"}
+              </span>
+            </p>
+          </div>
           {ev.seats.max !== null && (
-            <>
-              <dt className="text-faint">Places</dt>
-              <dd>
-                <span className="text-fg">
-                  {ev.seats.registered} sur {ev.seats.max}
-                </span>
-                <span className="mt-1.5 block h-1 rounded-full bg-line">
-                  <span
-                    className={`block h-1 rounded-full ${ev.seats.full ? "bg-red" : "bg-blue"}`}
-                    style={{ width: `${fill}%` }}
-                  />
-                </span>
-              </dd>
-            </>
+            <div className="flex items-start gap-2.5">
+              <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="tnum">
+                  {ev.seats.registered} inscrits sur {ev.seats.max}
+                </p>
+                <Bar value={fill} tone={ev.seats.full ? "danger" : "info"} label={`${ev.seats.registered} places prises sur ${ev.seats.max}`} />
+              </div>
+            </div>
           )}
-        </dl>
+        </div>
 
-        {twin && <p className="rounded-md bg-yellow/10 px-3 py-2 text-[13px] text-yellow">{twinWarning(twin)}</p>}
+        {twin && (
+          <p className="flex items-start gap-2 rounded-[14px] bg-warning-soft px-4 py-3 text-[13px] text-warning-soft-foreground">
+            <TriangleAlert className="mt-px size-4 shrink-0" aria-hidden />
+            {twinWarning(twin)}
+          </p>
+        )}
 
         {ev.usesSlots && ev.registered && (
-          <p className="text-[13px] text-muted">
+          <p className="text-fg-2">
             {mySlot ? (
               <>
-                Ton créneau : <span className="text-green">{hm(mySlot.start)}–{hm(mySlot.end)}</span>
+                Ton créneau : <span className="tnum font-semibold text-success-soft-foreground">{hm(mySlot.start)} – {hm(mySlot.end)}</span>
               </>
             ) : (
               "Ton créneau est visible sur myEpitech."
@@ -210,30 +219,30 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
 
         {ev.usesSlots && !ev.registered && ev.registrationOpen && (
           <fieldset disabled={slotFrozen}>
-            <legend className="mb-2 text-[13px] font-medium text-fg">Choisis un créneau</legend>
+            <legend className="mb-3 text-base font-bold text-fg">Choisis un créneau</legend>
             {detail.slots.length === 0 ? (
               <p className="text-[13px] text-muted">Aucun créneau publié pour l'instant.</p>
             ) : (
               <>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-2">
                   {detail.slots.map((s) => (
                     <label
                       key={s.id}
                       title={s.locked && openFrom ? `Ouvrira quand les créneaux de ${openFrom} seront pris` : undefined}
-                      className={`flex h-8 items-center justify-center rounded-md border text-[13px] transition-colors ${
+                      className={`tnum flex h-10 items-center justify-center rounded-[12px] text-[13px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${
                         slotFrozen ? "cursor-default" : "cursor-pointer"
                       } ${
                         s.mine
-                          ? "border-green/60 text-green"
+                          ? "bg-success-soft text-success-soft-foreground"
                           : s.taken
-                            ? "cursor-default border-line text-faint line-through"
+                            ? "cursor-default bg-card-2/50 text-muted line-through"
                             : s.locked
-                              ? "cursor-default border-dashed border-line text-faint"
+                              ? "cursor-default border-[1.5px] border-dashed border-line-strong text-muted"
                               : slot === s.id
-                                ? "border-accent bg-accent/15 text-fg"
+                                ? "bg-accent text-accent-foreground shadow-[0_6px_16px_var(--accent-shadow)]"
                                 : slotFrozen
-                                  ? "border-line text-faint"
-                                  : "border-line text-muted hover:border-line-strong hover:text-fg"
+                                  ? "bg-card-2 text-muted"
+                                  : "bg-card-2 text-fg-2 hover:bg-card-3 hover:text-fg"
                       }`}
                     >
                       <input
@@ -249,7 +258,7 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
                   ))}
                 </div>
                 {openFrom && detail.slots.some((s) => s.locked) && (
-                  <p className="mt-2 text-xs text-muted">
+                  <p className="mt-3 text-xs text-muted">
                     Les créneaux se remplissent dans l'ordre : ceux de {openFrom} d'abord. Les suivants (en pointillés)
                     ouvriront ensuite.
                   </p>
@@ -262,23 +271,23 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
         <Attendees eventId={ev.id} count={ev.seats.registered} version={version} />
 
         {detail.description && (
-          <p className="max-w-prose text-[13px] leading-relaxed whitespace-pre-line text-muted">{detail.description}</p>
+          <p className="max-w-prose leading-relaxed whitespace-pre-line text-fg-2">{detail.description}</p>
         )}
       </div>
 
       <div className="shrink-0 border-t border-line px-6 py-4">
-        {error && <p className="mb-3 text-[13px] text-red">{error}</p>}
+        {error && <p className="mb-3 text-[13px] text-danger-soft-foreground">{error}</p>}
         {pending ? (
           <div className="space-y-3">
             {pendingSlot && (
-              <p className="text-[13px] text-muted">
+              <p className="text-[13px] text-fg-2">
                 Créneau vérifié : {hm(pendingSlot.start)}–{hm(pendingSlot.end)} (annule pour en changer)
               </p>
             )}
             {pending.overlaps ? (
               <div className="text-[13px]">
-                <p className="text-yellow">Chevauche {pending.overlaps.length > 1 ? "des activités" : "une activité"} où tu es inscrit :</p>
-                <ul className="mt-1 space-y-0.5 text-muted">
+                <p className="font-semibold text-warning-soft-foreground">Chevauche {pending.overlaps.length > 1 ? "des activités" : "une activité"} où tu es inscrit :</p>
+                <ul className="tnum mt-1 space-y-0.5 text-fg-2">
                   {pending.overlaps.map((c) => (
                     <li key={c.id}>
                       {hm(c.start)} · {c.title}
@@ -289,20 +298,22 @@ export function EventDialog({ eventId, version, writes, startRegister, onClose, 
               </div>
             ) : (
               <p className="text-[13px] text-fg">
-                {pending.kind === "register" && twin && <span className="block text-yellow">{twinWarning(twin)}</span>}
+                {pending.kind === "register" && twin && <span className="block text-warning-soft-foreground">{twinWarning(twin)}</span>}
                 {pending.kind === "register" ? "Tout est vérifié. Confirmer l'inscription ?" : "Confirmer la désinscription ?"}
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <Button onClick={() => setPending(null)}>Annuler</Button>
-              <Button variant={pending.kind === "register" ? "primary" : "danger"} disabled={busy} onClick={confirm}>
+              <Button variant="ghost" onClick={() => setPending(null)}>
+                Annuler
+              </Button>
+              <Button variant={pending.kind === "register" ? "primary" : "solid-danger"} disabled={busy} onClick={confirm}>
                 {pending.kind === "register" ? (pending.overlaps ? "S'inscrire quand même" : "S'inscrire") : "Se désinscrire"}
               </Button>
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-faint">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 basis-40 text-xs text-muted">
               {writes ? "Chaque action est vérifiée avant d'être envoyée." : "Lecture seule : lance avec EPIPLAN_ENABLE_WRITES=1."}
             </p>
             {ev.registered ? (
