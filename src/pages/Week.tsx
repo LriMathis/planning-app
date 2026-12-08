@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isAndroid, RETRY } from "../lib/platform";
 import { ChevronLeft, ChevronRight, Clock, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Users, X } from "lucide-react";
 import { api } from "../lib/api";
 import { prefetch, useCached, usePeek } from "../lib/cache";
@@ -303,7 +304,7 @@ export function Week({ settings, myCursus, version, start, onStart, span, onSpan
             aria-label="Rechercher dans la période"
             className="min-w-0 flex-1 bg-transparent text-fg outline-none focus-visible:outline-none"
           />
-          <Kbd>/</Kbd>
+          {!isAndroid && <Kbd>/</Kbd>}
         </label>
         {shown.length + promos.length > 0 && (
           <Select
@@ -399,7 +400,7 @@ export function Week({ settings, myCursus, version, start, onStart, span, onSpan
       <div className="flex flex-wrap items-start gap-4">
         <section aria-label="Calendrier" className="min-w-0 flex-[999_1_640px] rounded-[20px] bg-card p-4">
           {tooLong && <Empty title={`Le planning de ${who} se lit au plus sur un mois`} text="Choisis Semaine, 2 sem. ou Mois." />}
-          {!tooLong && error && !items && <Empty title="Le planning n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} />}
+          {!tooLong && error && !items && <Empty title="Le planning n'a pas pu être chargé" text={`${error} ${RETRY}`} />}
           {!tooLong && !error && !items && (
             <Empty
               title={who ? `Reconstitution du planning de ${who}…` : promo ? `Chargement : ${owner}…` : "Chargement du planning…"}

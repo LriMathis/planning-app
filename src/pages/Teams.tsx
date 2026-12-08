@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { RETRY } from "../lib/platform";
 import { api, type TeamsPost, type TeamsStatus } from "../lib/api";
 import { useCached } from "../lib/cache";
 import { renderMarkdown } from "../lib/markdown";
@@ -153,7 +154,7 @@ export function Teams({ version, onSettings }: Props) {
     return (
       <>
         {header}
-        <Empty icon={<TriangleAlert className="size-5" />} title="Les messages n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} />
+        <Empty icon={<TriangleAlert className="size-5" />} title="Les messages n'ont pas pu être chargés" text={`${error} ${RETRY}`} />
       </>
     );
   if (!posts) return <>{header}<Empty icon={<MessageSquare className="size-5" />} title="Chargement des messages…" /></>;

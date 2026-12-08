@@ -1,4 +1,5 @@
 import { Layers, TriangleAlert } from "lucide-react";
+import { RETRY } from "../lib/platform";
 import { api } from "../lib/api";
 import { useCached } from "../lib/cache";
 import { moduleColor } from "../lib/colors";
@@ -34,7 +35,7 @@ export function Modules({ settings, version }: Props) {
     return (
       <>
         {header}
-        <Empty icon={<TriangleAlert className="size-5" />} title="Les modules n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} />
+        <Empty icon={<TriangleAlert className="size-5" />} title="Les modules n'ont pas pu être chargés" text={`${error} ${RETRY}`} />
       </>
     );
   if (!modules) return <>{header}<Empty icon={<Layers className="size-5" />} title="Chargement des modules…" /></>;

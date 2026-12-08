@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RETRY } from "../lib/platform";
 import { api } from "../lib/api";
 import { useCached } from "../lib/cache";
 import {
@@ -51,7 +52,7 @@ export function Results({ version, open, onRefresh }: { version: number; open: O
     return (
       <>
         {header}
-        <Empty icon={<TriangleAlert className="size-5" />} title="Les résultats n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} />
+        <Empty icon={<TriangleAlert className="size-5" />} title="Les résultats n'ont pas pu être chargés" text={`${error} ${RETRY}`} />
       </>
     );
   if (!runs) return <>{header}<Empty icon={<SquareCheckBig className="size-5" />} title="Chargement des résultats…" /></>;
@@ -195,7 +196,7 @@ export function RunPage({
     </>
   );
 
-  if (error && !d) return <>{header()}<Empty icon={<TriangleAlert className="size-5" />} title="Ce passage n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} /></>;
+  if (error && !d) return <>{header()}<Empty icon={<TriangleAlert className="size-5" />} title="Ce passage n'a pas pu être chargé" text={`${error} ${RETRY}`} /></>;
   if (!d) return <>{header()}<Empty icon={<SquareCheckBig className="size-5" />} title="Chargement du passage…" /></>;
 
   const { run } = d;
@@ -370,7 +371,7 @@ export function HistoryPage({
       <PageHeader title={view.title} sub={`Historique des passages · ${view.unit}${runs ? ` · ${plural(runs.length, "passage")}` : ""}`} />
     </>
   );
-  if (error && !runs) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="L'historique n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} /></>;
+  if (error && !runs) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="L'historique n'a pas pu être chargé" text={`${error} ${RETRY}`} /></>;
   if (!runs) return <>{header}<Empty icon={<History className="size-5" />} title="Chargement de l'historique…" /></>;
   if (runs.length === 0) return <>{header}<Empty icon={<History className="size-5" />} title="Aucun passage pour ce projet" /></>;
 

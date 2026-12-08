@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { RETRY } from "../lib/platform";
 import { api } from "../lib/api";
 import { addDays, dayKey, hm, longDay, mondayOf, toDate, WEEKDAYS_SHORT, ymd } from "../lib/format";
 import { useCached } from "../lib/cache";
@@ -128,7 +129,7 @@ export function Inbox({ writes, version, notify, onOpen, onChanged, upcoming }: 
     return (
       <>
         {header}
-        <Empty icon={<TriangleAlert className="size-5" />} title="Les propositions n'ont pas pu être chargées" text={`${error} Réessaie avec Ctrl+R.`} />
+        <Empty icon={<TriangleAlert className="size-5" />} title="Les propositions n'ont pas pu être chargées" text={`${error} ${RETRY}`} />
       </>
     );
   if (!advice) return <>{header}<Empty icon={<Sparkles className="size-5" />} title="Recherche dans tes 4 prochaines semaines…" /></>;

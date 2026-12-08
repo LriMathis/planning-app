@@ -4,9 +4,9 @@ import { EventDialog } from "./components/EventDialog";
 import { SignIn } from "./components/SignIn";
 import { notify as desktopNotify } from "./lib/notify";
 import { Palette, ShortcutsHelp, type Command } from "./components/Palette";
-import { BottomNav, NAV, Sidebar, type Page } from "./components/Sidebar";
+import { BottomNav, NAV, PhoneNav, Sidebar, type Page } from "./components/Sidebar";
 import { Spinner } from "@heroui/react";
-import { Search } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { Button, Toast } from "./components/ui";
 import { api } from "./lib/api";
 import { addDays, mondayOf, upcomingMonday } from "./lib/format";
@@ -16,6 +16,7 @@ import type { Profile, ProjectView, RunSummary, Settings as Rules } from "./lib/
 import { peekCached } from "./lib/cache";
 import { newestFirst, projectState, resultLabel, viewOfRun, type MouliView } from "./lib/mouli";
 import { useWatcher } from "./lib/watcher";
+import { isAndroid, useBackClose } from "./lib/platform";
 import { Inbox } from "./pages/Inbox";
 import { Modules } from "./pages/Modules";
 import { PROJECTS_KEY } from "./pages/Projects";
@@ -122,6 +123,9 @@ export default function App() {
       .finally(() => setVersion((v) => v + 1));
   }, []);
 
+  // Android's back button closes the activity sheet.
+  useBackClose(() => openEvent(null), openId !== null);
+
   const upcoming = useWatcher({ prefs, version, toast: notify, onOpenView: openView, onFilesMoved: refresh });
 
   // People you follow: their colours, follow / unfollow from anywhere, and the week filtered on one of them.
@@ -166,6 +170,14 @@ export default function App() {
       focused: page === "week" ? focusPerson : null,
     };
   }, [rules, followedList, notify, refresh, page, focusPerson, openEvent]);
+
+  // Android pauses the page in the background: coming back shows fresh data at once.
+  useEffect(() => {
+    if (!isAndroid) return;
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refresh]);
 
   // Automatic refresh (pages + change detection).
   useEffect(() => {
@@ -251,11 +263,11 @@ export default function App() {
 
   const commands = useMemo<Command[]>(
     () => [
-      ...NAV.map((n) => ({ id: `page-${n.key}`, group: "Pages", label: n.label, hint: n.hint, run: () => setPage(n.key) })),
-      { id: "today", group: "Actions", label: "Aller à cette semaine", hint: "T", run: () => goWeek(upcomingMonday()) },
+      ...NAV.map((n) => ({ id: `page-${n.key}`, group: "Pages", label: n.label, hint: isAndroid ? n.hint.replace(/ \(\d\)$/, "") : n.hint, run: () => setPage(n.key) })),
+      { id: "today", group: "Actions", label: "Aller à cette semaine", hint: isAndroid ? undefined : "T", run: () => goWeek(upcomingMonday()) },
       { id: "next", group: "Actions", label: "Semaine suivante", run: () => goWeek(addDays(upcomingMonday(), 7)) },
-      { id: "refresh", group: "Actions", label: "Actualiser", hint: "Ctrl R", run: refresh },
-      { id: "help", group: "Actions", label: "Raccourcis clavier", hint: "?", run: () => setOverlay("help") },
+      { id: "refresh", group: "Actions", label: "Actualiser", hint: isAndroid ? undefined : "Ctrl R", run: refresh },
+      ...(isAndroid ? [] : [{ id: "help", group: "Actions", label: "Raccourcis clavier", hint: "?", run: () => setOverlay("help") }]),
       { id: "mouli-results", group: "Mouli", label: "Résultats de la moulinette", run: () => openView("mouli", ROOTS.mouli) },
       // The last results and projects loaded: each opens its page (none before the first load).
       ...newestFirst(peekCached<RunSummary[]>("mouli:results") ?? []).flatMap((r) => {
@@ -316,14 +328,27 @@ export default function App() {
           {/* Phone: compact top bar with search; BottomNav replaces the sidebar. */}
           <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1 md:hidden">
             <p className="text-[17px] font-bold tracking-tight text-fg">Epiplan</p>
-            <button
-              type="button"
-              onClick={() => setOverlay("palette")}
-              className="flex h-10 items-center gap-2 rounded-[14px] bg-card-2 px-3 text-[13px] text-muted"
-            >
-              <Search className="size-4" aria-hidden />
-              Rechercher
-            </button>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOverlay("palette")}
+                className={`flex items-center gap-2 rounded-[14px] bg-card-2 px-3 text-[13px] text-muted ${isAndroid ? "h-11" : "h-10"}`}
+              >
+                <Search className="size-4" aria-hidden />
+                Rechercher
+              </button>
+              {/* No Ctrl R on a phone. */}
+              {isAndroid && (
+                <button
+                  type="button"
+                  onClick={refresh}
+                  aria-label="Actualiser"
+                  className="grid size-11 place-items-center rounded-[14px] bg-card-2 text-muted active:text-fg"
+                >
+                  <RefreshCw className="size-4" aria-hidden />
+                </button>
+              )}
+            </span>
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto">
@@ -381,7 +406,7 @@ export default function App() {
             )}
           </main>
 
-          <BottomNav page={page} onPage={goPage} />
+          {isAndroid ? <PhoneNav page={page} onPage={goPage} /> : <BottomNav page={page} onPage={goPage} />}
         </div>
 
         {openId !== null && (

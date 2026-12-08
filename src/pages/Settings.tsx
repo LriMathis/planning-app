@@ -7,6 +7,7 @@ import {
     type Permission,
 } from "../lib/notify";
 import { DEFAULT_PREFS, isLinux, POPUP_STYLES, THEMES, usePrefs } from "../lib/prefs";
+import { isAndroid } from "../lib/platform";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { TeamsSettings } from "../components/TeamsSettings";
 import { AccountSettings } from "../components/AccountSettings";
@@ -75,7 +76,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
 
     useEffect(() => {
         permission().then(setPerm);
-        api.autostartState().then(setAutostart).catch(() => setAutostart(null));
+        if (!isAndroid) api.autostartState().then(setAutostart).catch(() => setAutostart(null));
     }, []);
 
     const forget = () => {
@@ -145,21 +146,23 @@ export function Settings({ writes, toast, onChanged }: Props) {
                         ))}
                     </div>
                 </div>
-                <FieldRow
-                    label="Fenêtre transparente"
-                    hint={
-                        isLinux
-                            ? "Laisse voir le bureau à 10 %, comme Ghostty."
-                            : "Disponible sous Linux uniquement."
-                    }
-                >
-                    <Switch
+                {!isAndroid && (
+                    <FieldRow
                         label="Fenêtre transparente"
-                        checked={isLinux && prefs.transparency}
-                        disabled={!isLinux}
-                        onChange={(v) => setPrefs({ transparency: v })}
-                    />
-                </FieldRow>
+                        hint={
+                            isLinux
+                                ? "Laisse voir le bureau à 10 %, comme Ghostty."
+                                : "Disponible sous Linux uniquement."
+                        }
+                    >
+                        <Switch
+                            label="Fenêtre transparente"
+                            checked={isLinux && prefs.transparency}
+                            disabled={!isLinux}
+                            onChange={(v) => setPrefs({ transparency: v })}
+                        />
+                    </FieldRow>
+                )}
                 <FieldRow
                     label="Heures affichées dans la semaine"
                     hint="La grille s'élargit si une activité tombe en dehors."
@@ -187,9 +190,13 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     label="Notifications du système"
                     hint={
                         perm === "granted"
-                            ? "Autorisées. Elles s'affichent quand la fenêtre n'est pas au premier plan."
+                            ? isAndroid
+                                ? "Autorisées. Elles arrivent quand l'app est ouverte ou en arrière-plan récent."
+                                : "Autorisées. Elles s'affichent quand la fenêtre n'est pas au premier plan."
                             : perm === "denied"
-                              ? "Refusées. Autorise « Epiplan » dans les réglages de notifications de ton système."
+                              ? isAndroid
+                                  ? "Refusées. Autorise-les dans Réglages Android › Applications › Epiplan › Notifications."
+                                  : "Refusées. Autorise « Epiplan » dans les réglages de notifications de ton système."
                               : "Pas encore autorisées."
                     }
                 >
@@ -255,29 +262,31 @@ export function Settings({ writes, toast, onChanged }: Props) {
                         onChange={(v) => setPrefs({ reminderMinutes: v })}
                     />
                 </FieldRow>
-                <FieldRow
-                    label="Style du rappel"
-                    hint="Une petite fenêtre par-dessus tout le reste, au lieu d'une notification. « Tester » en montre un exemple. Sous GNOME ou KDE, son placement prend effet au prochain lancement de l'app."
-                >
-                    <div className="flex items-center gap-2">
-                        <Select
-                            label="Style du rappel"
-                            value={prefs.reminderPopup}
-                            options={POPUP_STYLES}
-                            onChange={(v) => setPrefs({ reminderPopup: v })}
-                        />
-                        <Button
-                            variant="neutral"
-                            onClick={() =>
-                                prefs.reminderPopup === "none"
-                                    ? notify("Dans 5 min", "Mid-term ORGANIZED\nTon créneau : exemple")
-                                    : preview(prefs.reminderPopup, prefs.theme).catch((e) => toast(`Rappel impossible : ${String(e)}`))
-                            }
-                        >
-                            Tester
-                        </Button>
-                    </div>
-                </FieldRow>
+                {!isAndroid && (
+                    <FieldRow
+                        label="Style du rappel"
+                        hint="Une petite fenêtre par-dessus tout le reste, au lieu d'une notification. « Tester » en montre un exemple. Sous GNOME ou KDE, son placement prend effet au prochain lancement de l'app."
+                    >
+                        <div className="flex items-center gap-2">
+                            <Select
+                                label="Style du rappel"
+                                value={prefs.reminderPopup}
+                                options={POPUP_STYLES}
+                                onChange={(v) => setPrefs({ reminderPopup: v })}
+                            />
+                            <Button
+                                variant="neutral"
+                                onClick={() =>
+                                    prefs.reminderPopup === "none"
+                                        ? notify("Dans 5 min", "Mid-term ORGANIZED\nTon créneau : exemple")
+                                        : preview(prefs.reminderPopup, prefs.theme).catch((e) => toast(`Rappel impossible : ${String(e)}`))
+                                }
+                            >
+                                Tester
+                            </Button>
+                        </div>
+                    </FieldRow>
+                )}
                 <FieldRow
                     label="Rappel 5 min avant"
                     hint="À l'heure de ton créneau quand l'activité en a, sinon au début de l'activité."
@@ -294,7 +303,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
 
             <TeamsSettings toast={toast} />
 
-            <ProjectsSettings toast={toast} onChanged={onChanged} />
+            {!isAndroid && <ProjectsSettings toast={toast} onChanged={onChanged} />}
 
             <Section title="Général">
                 <FieldRow label="Page d'ouverture">
@@ -321,41 +330,45 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 </FieldRow>
             </Section>
 
-            <Section title="Démarrage">
-                {autostart?.hyprland ? (
-                    <FieldRow
-                        label="Lancer à l'ouverture de session"
-                        hint="Sur Hyprland, ajoute exec-once = planning-app --hidden à ta config (Hyprland ignore le réglage des autres bureaux)."
-                    >
-                        <span />
-                    </FieldRow>
-                ) : (
-                    autostart?.supported && (
+            {!isAndroid && (
+                <Section title="Démarrage">
+                    {autostart?.hyprland ? (
                         <FieldRow
                             label="Lancer à l'ouverture de session"
-                            hint="Démarre caché dans la barre système, pour que les rappels arrivent même sans ouvrir l'app."
+                            hint="Sur Hyprland, ajoute exec-once = planning-app --hidden à ta config (Hyprland ignore le réglage des autres bureaux)."
                         >
-                            <Switch
-                                label="Lancer à l'ouverture de session"
-                                checked={autostart.enabled}
-                                onChange={(v) =>
-                                    api
-                                        .setAutostart(v)
-                                        .then(() => setAutostart({ ...autostart, enabled: v }))
-                                        .catch((e) => toast(`Réglage non enregistré : ${String(e)}`))
-                                }
-                            />
+                            <span />
                         </FieldRow>
-                    )
-                )}
-            </Section>
+                    ) : (
+                        autostart?.supported && (
+                            <FieldRow
+                                label="Lancer à l'ouverture de session"
+                                hint="Démarre caché dans la barre système, pour que les rappels arrivent même sans ouvrir l'app."
+                            >
+                                <Switch
+                                    label="Lancer à l'ouverture de session"
+                                    checked={autostart.enabled}
+                                    onChange={(v) =>
+                                        api
+                                            .setAutostart(v)
+                                            .then(() => setAutostart({ ...autostart, enabled: v }))
+                                            .catch((e) => toast(`Réglage non enregistré : ${String(e)}`))
+                                    }
+                                />
+                            </FieldRow>
+                        )
+                    )}
+                </Section>
+            )}
 
             <Section title="Inscriptions">
                 <FieldRow
                     label={writes ? "Inscriptions activées" : "Lecture seule"}
                     hint={
                         writes
-                            ? "Chaque inscription est vérifiée puis confirmée. 5 inscriptions au plus par lancement, toutes notées dans audit.jsonl."
+                            ? isAndroid
+                                ? "Activées d'office sur Android. Chaque inscription est vérifiée puis confirmée. 5 inscriptions au plus par lancement, toutes notées dans audit.jsonl."
+                                : "Chaque inscription est vérifiée puis confirmée. 5 inscriptions au plus par lancement, toutes notées dans audit.jsonl."
                             : "Lance l'app avec EPIPLAN_ENABLE_WRITES=1 pour pouvoir t'inscrire. Le lanceur du menu le fait déjà."
                     }
                 >
@@ -368,10 +381,14 @@ export function Settings({ writes, toast, onChanged }: Props) {
             <Section title="Données">
                 <FieldRow
                     label="Dossier de configuration"
-                    hint="Règles, jetons de connexion (lisibles par toi seul) et journal des inscriptions."
+                    hint={
+                        isAndroid
+                            ? "Règles, jetons de connexion et journal des inscriptions, dans le stockage privé de l'app."
+                            : "Règles, jetons de connexion (lisibles par toi seul) et journal des inscriptions."
+                    }
                 >
                     <code className="rounded-[8px] bg-card-2 px-2 py-1 font-mono text-xs text-fg-2">
-                        ~/.config/epiplan
+                        {isAndroid ? "Stockage de l'app" : "~/.config/epiplan"}
                     </code>
                 </FieldRow>
                 <FieldRow
@@ -412,31 +429,33 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 </FieldRow>
             </Section>
 
-            <Section title="Raccourcis clavier">
-                <ul className="grid gap-x-6 sm:grid-cols-2">
-                    {SHORTCUTS.map((s) => (
-                        <li
-                            key={s.label + s.keys.join()}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]"
-                        >
-                            <span className="text-fg-2">
-                                {s.label}
-                                {s.where && (
-                                    <span className="text-muted">
-                                        {" "}
-                                        ({s.where})
-                                    </span>
-                                )}
-                            </span>
-                            <span className="flex shrink-0 gap-1">
-                                {s.keys.map((k) => (
-                                    <Kbd key={k}>{k}</Kbd>
-                                ))}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            </Section>
+            {!isAndroid && (
+                <Section title="Raccourcis clavier">
+                    <ul className="grid gap-x-6 sm:grid-cols-2">
+                        {SHORTCUTS.map((s) => (
+                            <li
+                                key={s.label + s.keys.join()}
+                                className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]"
+                            >
+                                <span className="text-fg-2">
+                                    {s.label}
+                                    {s.where && (
+                                        <span className="text-muted">
+                                            {" "}
+                                            ({s.where})
+                                        </span>
+                                    )}
+                                </span>
+                                <span className="flex shrink-0 gap-1">
+                                    {s.keys.map((k) => (
+                                        <Kbd key={k}>{k}</Kbd>
+                                    ))}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+            )}
 
             <p className="text-center text-xs text-muted">
                 Epiplan {__APP_VERSION__}, données my.epitech.eu

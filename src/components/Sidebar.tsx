@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -7,6 +7,7 @@ import {
   Inbox,
   Layers,
   MessageSquare,
+  MoreHorizontal,
   RefreshCw,
   Search,
   Settings,
@@ -19,9 +20,10 @@ import { usePeek } from "../lib/cache";
 import { addDays, mondayOf, monthYear, sameDay, ymd } from "../lib/format";
 import { sameName, usePeople } from "../lib/followed";
 import { useNow } from "../lib/now";
+import { useBackClose } from "../lib/platform";
 import type { TeamsPost } from "../lib/api";
 import type { Advice, Profile } from "../lib/types";
-import { Avatar, Kbd } from "./ui";
+import { Avatar, Kbd, useDialogFocus } from "./ui";
 
 export type Page = "inbox" | "week" | "modules" | "teams" | "mouli" | "projects" | "rules" | "settings";
 
@@ -253,6 +255,86 @@ export function BottomNav({ page, onPage }: { page: Page; onPage: (p: Page) => v
         </button>
       ))}
     </nav>
+  );
+}
+
+/** Android: the four pages used most stay as tabs, the others go under "Plus". */
+const PHONE_TABS: Page[] = ["inbox", "week", "mouli", "teams"];
+
+/**
+ * Android tabs: 5 buttons of at least 64 × 52 px on a 360 px screen, instead of 8 narrow ones.
+ * "Plus" opens a sheet with the other pages; it is lit while one of them is shown.
+ */
+export function PhoneNav({ page, onPage }: { page: Page; onPage: (p: Page) => void }) {
+  const [more, setMore] = useState(false);
+  const tabs = NAV.filter((n) => PHONE_TABS.includes(n.key));
+  const rest = NAV.filter((n) => !PHONE_TABS.includes(n.key));
+  const inRest = rest.find((n) => n.key === page);
+  const tab = (active: boolean) =>
+    `flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-0.5 py-1.5 text-[11px] font-medium transition-colors ${
+      active ? "bg-accent text-accent-foreground" : "text-muted active:bg-card-2"
+    }`;
+  const MoreIcon = inRest?.icon ?? MoreHorizontal;
+  return (
+    <>
+      <nav aria-label="Pages" className="mx-2 mb-2 grid shrink-0 grid-cols-5 gap-0.5 rounded-[20px] bg-card p-1">
+        {tabs.map((n) => (
+          <button key={n.key} type="button" aria-current={page === n.key ? "page" : undefined} onClick={() => onPage(n.key)} className={tab(page === n.key)}>
+            <n.icon className="size-5" aria-hidden />
+            <span className="max-w-full truncate">{n.short}</span>
+          </button>
+        ))}
+        <button type="button" aria-haspopup="dialog" aria-expanded={more} aria-current={inRest ? "page" : undefined} onClick={() => setMore(true)} className={tab(!!inRest)}>
+          <MoreIcon className="size-5" aria-hidden />
+          <span className="max-w-full truncate">{inRest?.short ?? "Plus"}</span>
+        </button>
+      </nav>
+      {more && (
+        <MoreSheet
+          pages={rest}
+          page={page}
+          onPick={(p) => {
+            setMore(false);
+            onPage(p);
+          }}
+          onClose={() => setMore(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function MoreSheet({ pages, page, onPick, onClose }: { pages: typeof NAV; page: Page; onPick: (p: Page) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref, onClose);
+  useBackClose(onClose);
+  return (
+    <div role="presentation" className="fixed inset-0 z-40 flex items-end bg-black/60" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="Autres pages" tabIndex={-1} className="panel-in w-full rounded-t-[24px] bg-card p-2 pb-4 shadow-overlay outline-none">
+        <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-card-3" aria-hidden />
+        <ul className="flex flex-col gap-1">
+          {pages.map((n) => (
+            <li key={n.key}>
+              <button
+                type="button"
+                aria-label={n.label}
+                aria-current={page === n.key ? "page" : undefined}
+                onClick={() => onPick(n.key)}
+                className={`flex min-h-[52px] w-full items-center gap-3 rounded-[14px] px-4 text-left text-[15px] font-medium transition-colors ${
+                  page === n.key ? "bg-accent-soft text-fg" : "text-fg-2 active:bg-card-2"
+                }`}
+              >
+                <n.icon className="size-5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block">{n.label}</span>
+                  <span className="block truncate text-xs font-normal text-muted">{n.hint.replace(/ \(\d\)$/, "")}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 

@@ -10,6 +10,7 @@ import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, Folder
 import { Button, Empty, PageHeader, Pill, Section, Select, StaleNotice } from "../components/ui";
 import { Back, Curve, DEADLINE_TEXT, groupLabel, Info, plural, RunRow, TONE_TEXT, when } from "../components/mouli";
 import { moduleColor } from "../lib/colors";
+import { isAndroid, RETRY } from "../lib/platform";
 
 type Open = (v: MouliView | null) => void;
 
@@ -27,9 +28,15 @@ export function ProjectList({ version, open, onSettings }: { version: number; op
   const header = (
     <PageHeader
       title="Projets"
-      sub={overview?.root ? `Dossier des projets : ${overview.config.root}` : "Tes projets de l'année, leurs échéances et leur dossier sur cet ordinateur."}
+      sub={
+        isAndroid
+          ? "Tes projets de l'année, leurs échéances et les résultats de la moulinette."
+          : overview?.root
+            ? `Dossier des projets : ${overview.config.root}`
+            : "Tes projets de l'année, leurs échéances et leur dossier sur cet ordinateur."
+      }
     >
-      {overview && !overview.root && (
+      {!isAndroid && overview && !overview.root && (
         <Button variant="accent" onClick={onSettings}>
           <FolderOpen className="size-4" />
           Choisir le dossier des projets
@@ -38,7 +45,7 @@ export function ProjectList({ version, open, onSettings }: { version: number; op
     </PageHeader>
   );
 
-  if (error && !projects) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="Les projets n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} /></>;
+  if (error && !projects) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="Les projets n'ont pas pu être chargés" text={`${error} ${RETRY}`} /></>;
   if (!projects) return <>{header}<Empty icon={<Folder className="size-5" />} title="Chargement des projets…" /></>;
 
   const archive = overview?.config.archive ?? "archive";
@@ -184,7 +191,7 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
     </>
   );
 
-  if (error && !d) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="Ce projet n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} /></>;
+  if (error && !d) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="Ce projet n'a pas pu être chargé" text={`${error} ${RETRY}`} /></>;
   if (!d || !p) return <>{header}<Empty icon={<Folder className="size-5" />} title="Chargement du projet…" /></>;
 
   const showFile = async (f: FileEntry) => {
@@ -243,7 +250,7 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
         )}
       </Section>
 
-      <Local p={p} d={d} overview={overview} version={version} now={now} onSettings={onSettings} onChanged={onChanged} notify={notify} />
+      {!isAndroid && <Local p={p} d={d} overview={overview} version={version} now={now} onSettings={onSettings} onChanged={onChanged} notify={notify} />}
 
       <MouliSection p={p} history={history} version={version} open={open} />
 
