@@ -30,6 +30,8 @@ pub const NEEDS_ADMIN: &str = "Les messages attendent l'accord d'un admin Epitec
 const TODO_LIST: &str = "Teams (relais Epiplan)";
 /// How many of the newest tasks are kept; older ones are deleted once there are more.
 const TODO_MAX: usize = 60;
+/// The shared relay that hands each student their own key (`relay/worker.js`).
+const RELAY_BASE: &str = "https://epiplan-teams-relay.cloudflare-fh99u.workers.dev";
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -168,6 +170,29 @@ pub fn set_relay(relay_url: Option<String>) -> Result<(), String> {
     let mut c = load();
     c.relay_url = relay_url.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     save(&c)
+}
+
+/// Asks the shared relay (`relay/` in this repo) for a key of our own and saves the URL it gives.
+/// The relay learns who we are from my.epitech.eu's `/auth/verify` with this token, never from
+/// anything we claim. Asking again replaces the previous key.
+pub fn request_relay(epitech_token: Option<&str>) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Registered {
+        url: String,
+    }
+    let Some(token) = epitech_token else {
+        return Err("non connecté à my.epitech.eu".into());
+    };
+    let r = http()?.post(format!("{RELAY_BASE}/register")).bearer_auth(token).send().map_err(|e| format!("relais : {e}"))?;
+    let status = r.status().as_u16();
+    match status {
+        200 => {}
+        401 => return Err("le relais n'a pas reconnu ta session my.epitech.eu".into()),
+        403 => return Err(r.text().unwrap_or_else(|_| "relais réservé à une autre promo".into())),
+        _ => return Err(format!("relais {status}")),
+    }
+    let reg: Registered = r.json().map_err(|e| format!("relais : {e}"))?;
+    set_relay(Some(reg.url))
 }
 
 pub fn set_todo(enabled: bool) -> Result<(), String> {

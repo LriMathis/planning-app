@@ -1,0 +1,12 @@
+{
+  "name": "epiplan-teams-relay",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "kv_namespaces": [{ "binding": "RELAY", "id": "5e30016a1360468cb46b41344a2bacc6" }],
+  "vars": {
+    "ALLOWED_PROMOTION": "2031",
+    "ALLOWED_CITY": "MLH"
+  }
+  // Secrets, set with `wrangler secret put`, never here: POP3_USER, POP3_PASS,
+  // and READ_SECRET (the old shared key, accepted until every app asks for its own).
+}

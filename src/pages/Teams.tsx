@@ -160,7 +160,7 @@ export function Teams({ version, onSettings }: Props) {
     return (
       <>
         {header}
-        <Empty title="Teams n'est pas connecté" text="Renseigne l'URL de ton relais dans Paramètres › Teams." />
+        <Empty title="Teams n'est pas connecté" text="Demande une URL au relais dans Paramètres › Teams." />
         <div className="mt-4 flex justify-center">{settingsButton}</div>
       </>
     );

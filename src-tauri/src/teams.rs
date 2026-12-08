@@ -48,6 +48,12 @@ pub fn teams_set_relay(relay_url: Option<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn teams_request_relay(app: AppHandle) -> Result<(), String> {
+    let token = crate::run(app, |c| Ok(c.access_token())).await?;
+    blocking(move || teams::request_relay(token.as_deref())).await
+}
+
+#[tauri::command]
 pub fn teams_set_todo(enabled: bool) -> Result<(), String> {
     teams::set_todo(enabled)
 }

@@ -1,5 +1,5 @@
-// Paramètres › Teams: pour l'instant, juste l'URL du relais perso (la connexion à une app
-// Microsoft est retirée temporairement, voir crates/planning-core/src/teams.rs pour le reste).
+// Paramètres › Teams: le relais (clé demandée au Worker partagé, ou URL perso saisie à la main).
+// La connexion à une app Microsoft est retirée temporairement, voir crates/planning-core/src/teams.rs.
 
 import { useEffect, useState } from "react";
 import { api, type TeamsStatus } from "../lib/api";
@@ -15,7 +15,25 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
   const [status, setStatus] = useState<TeamsStatus | null>(null);
   const [relayUrl, setRelayUrl] = useState("");
 
+  const [manual, setManual] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+
   const reload = () => api.teamsStatus().then(setStatus);
+
+  const requestRelay = async () => {
+    setRequesting(true);
+    setRequestError(null);
+    try {
+      await api.teamsRequestRelay();
+      await reload();
+      toast("Relais connecté");
+    } catch (e) {
+      setRequestError(String(e));
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   useEffect(() => {
     reload().catch(() => setStatus(null));
@@ -32,41 +50,59 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
 
   return (
     <Section title="Teams">
-      <FieldRow label="URL de relais pour Teams">
-        {status.relayConfigured ? (
-          <Button
-            variant="outline"
-            onClick={async () => {
-              await api.teamsSetRelay(null);
-              await reload();
-              toast("Relais retiré");
-            }}
-          >
-            Retirer le relais
-          </Button>
-        ) : (
-          <div className="flex flex-col items-end gap-1.5">
-            <input
-              aria-label="URL du relais"
-              placeholder="https://…workers.dev/messages?key=…"
-              value={relayUrl}
-              onChange={(e) => setRelayUrl(e.target.value)}
-              className={input}
-            />
-            <Button
-              variant="outline"
-              onClick={async () => {
-                if (!relayUrl.trim()) return;
-                await api.teamsSetRelay(relayUrl.trim());
-                setRelayUrl("");
-                await reload();
-                toast("Relais enregistré");
-              }}
-            >
-              Enregistrer
+      <FieldRow
+        label="Relais Teams"
+        hint="Le relais vérifie ta session my.epitech.eu et te donne ta propre clé. Redemander remplace l'ancienne."
+      >
+        <div className="flex flex-col items-end gap-1.5">
+          <div className="flex items-center gap-2">
+            {status.relayConfigured && (
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await api.teamsSetRelay(null);
+                  await reload();
+                  toast("Relais retiré");
+                }}
+              >
+                Retirer le relais
+              </Button>
+            )}
+            <Button variant={status.relayConfigured ? "outline" : "primary"} disabled={requesting} onClick={requestRelay}>
+              {requesting ? "Demande en cours…" : status.relayConfigured ? "Nouvelle clé" : "Demander une URL au relais"}
             </Button>
           </div>
-        )}
+          {requestError && <p className="max-w-72 text-right text-[12px] text-red">{requestError}</p>}
+          {!status.relayConfigured &&
+            (manual ? (
+              <div className="flex items-center gap-2">
+                <input
+                  aria-label="URL du relais"
+                  placeholder="https://…workers.dev/messages?key=…"
+                  value={relayUrl}
+                  onChange={(e) => setRelayUrl(e.target.value)}
+                  className={input}
+                />
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    if (!relayUrl.trim()) return;
+                    await api.teamsSetRelay(relayUrl.trim());
+                    setRelayUrl("");
+                    setManual(false);
+                    await reload();
+                    toast("Relais enregistré");
+                  }}
+                >
+                  Enregistrer
+                </Button>
+              </div>
+            ) : (
+              <button type="button" className="text-[12px] text-muted underline-offset-2 hover:underline" onClick={() => setManual(true)}>
+                Saisir une URL à la main
+              </button>
+            ))}
+        </div>
       </FieldRow>
       <FieldRow label="Nouveaux messages" hint="Une notification pour chaque nouveau message du canal, vérifié à chaque actualisation.">
         <Switch label="Nouveaux messages Teams" checked={prefs.notifyTeams} onChange={(v) => setPrefs({ notifyTeams: v })} />

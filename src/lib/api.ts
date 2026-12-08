@@ -151,7 +151,9 @@ export const api = {
   teamsChannels: (teamId: string) => invoke<Named[]>("teams_channels", { teamId }),
   teamsSelect: (team: Named | null, channel: Named | null) => invoke<void>("teams_select", { team, channel }),
   teamsSetRelay: (relayUrl: string | null) => invoke<void>("teams_set_relay", { relayUrl }),
-  teamsSetTodo: (enabled: boolean) => invoke<void>("teams_set_todo", { enabled }),
+  /** Asks the shared relay for this student's own key and saves the URL it returns. */
+  teamsRequestRelay: () => invoke<void>("teams_request_relay"),
+  teamsSetTodo:(enabled: boolean) => invoke<void>("teams_set_todo", { enabled }),
   teamsPosts: () => invoke<TeamsPost[]>("teams_posts"),
   teamsAuto: () => invoke<AutoPick>("teams_auto"),
   teamsPrimaryChannel: (teamId: string) => invoke<Named>("teams_primary_channel", { teamId }),

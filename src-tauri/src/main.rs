@@ -477,6 +477,7 @@ fn main() {
             teams::teams_channels,
             teams::teams_select,
             teams::teams_set_relay,
+            teams::teams_request_relay,
             teams::teams_set_todo,
             teams::teams_posts,
             teams::teams_auto,
