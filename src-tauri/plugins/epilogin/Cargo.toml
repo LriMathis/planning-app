@@ -1,0 +1,14 @@
+[package]
+name = "tauri-plugin-epilogin"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "iOS half of Epiplan's my.epitech.eu sign-in: the Swift WKWebView in ios/ (see src-tauri/src/login.rs)."
+links = "tauri-plugin-epilogin"
+
+[dependencies]
+tauri = "2"
+serde = "1"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

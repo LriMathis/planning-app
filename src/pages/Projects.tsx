@@ -10,7 +10,7 @@ import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, Folder
 import { Button, Empty, PageHeader, Pill, Section, Select, StaleNotice } from "../components/ui";
 import { Back, Curve, DEADLINE_TEXT, groupLabel, Info, plural, RunRow, TONE_TEXT, when } from "../components/mouli";
 import { moduleColor } from "../lib/colors";
-import { isAndroid, RETRY } from "../lib/platform";
+import { isMobile, RETRY } from "../lib/platform";
 
 type Open = (v: MouliView | null) => void;
 
@@ -29,14 +29,14 @@ export function ProjectList({ version, open, onSettings }: { version: number; op
     <PageHeader
       title="Projets"
       sub={
-        isAndroid
+        isMobile
           ? "Tes projets de l'année, leurs échéances et les résultats de la moulinette."
           : overview?.root
             ? `Dossier des projets : ${overview.config.root}`
             : "Tes projets de l'année, leurs échéances et leur dossier sur cet ordinateur."
       }
     >
-      {!isAndroid && overview && !overview.root && (
+      {!isMobile && overview && !overview.root && (
         <Button variant="accent" onClick={onSettings}>
           <FolderOpen className="size-4" />
           Choisir le dossier des projets
@@ -250,7 +250,7 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
         )}
       </Section>
 
-      {!isAndroid && <Local p={p} d={d} overview={overview} version={version} now={now} onSettings={onSettings} onChanged={onChanged} notify={notify} />}
+      {!isMobile && <Local p={p} d={d} overview={overview} version={version} now={now} onSettings={onSettings} onChanged={onChanged} notify={notify} />}
 
       <MouliSection p={p} history={history} version={version} open={open} />
 

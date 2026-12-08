@@ -468,9 +468,7 @@ pub fn launch() {
                 .build(),
         );
     #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_opener::init());
-    #[cfg(target_os = "android")]
-    let builder = builder.plugin(login::init());
+    let builder = builder.plugin(tauri_plugin_opener::init()).plugin(login::init());
     let builder = builder
         .plugin(tauri_plugin_notification::init())
         .manage(Shared::default())

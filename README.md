@@ -1,17 +1,36 @@
-# Epiplan (Android)
+# Epiplan (Android et iPhone)
 
-Epiplan sur téléphone Android : le même planning my.epitech.eu, le même design HeroUI et les
+Epiplan sur téléphone, Android et iPhone : le même planning my.epitech.eu, le même design HeroUI et les
 mêmes pages (Propositions, Semaine, Modules, Teams, Mouli, Projets, Règles, Paramètres).
 
 Ce repo suit [LriMathis/planning-app](https://github.com/LriMathis/planning-app), l'appli de
-bureau d'origine, et y ajoute la cible Android de Tauri 2. Le code est le même : l'appli de bureau
+bureau d'origine, et y ajoute les cibles Android et iOS de Tauri 2. Le code est le même : l'appli de bureau
 se compile toujours depuis ce repo, à l'identique.
+
+## iPhone
+
+Pas d'App Store : l'appli s'installe avec [SideStore](https://sidestore.io) (ou AltStore), qui la
+signe avec ton identifiant Apple gratuit et la renouvelle tout seul avant les 7 jours.
+
+1. Installe SideStore une fois en suivant [son guide](https://docs.sidestore.io) (il faut un
+   ordinateur pour cette étape seulement).
+2. Sur l'iPhone, télécharge `epiplan-ios-unsigned.ipa` depuis les
+   [Releases](https://github.com/LuckyTheCookie/epiplan-mobile/releases).
+3. Dans SideStore : **My Apps**, **+**, puis choisis le fichier.
+4. La première fois : Réglages › Général › VPN et gestion de l'appareil, fais confiance à ton
+   identifiant ; sur iOS 16 ou plus, active aussi Réglages › Confidentialité et sécurité › Mode
+   développeur.
+
+La connexion marche comme sur Android : my.epitech.eu s'ouvre en plein écran dans une WebView à
+part (`src-tauri/plugins/epilogin/ios`), sans accès aux commandes de l'appli, et la session
+Microsoft reste mémorisée pour la reconnexion silencieuse. Le `.ipa` est compilé sans signature
+par la CI macOS (`.github/workflows/ios.yml`) à chaque push sur `main` et attaché à chaque release.
 
 ## Android
 
 ### Installer l'APK
 
-1. Sur le téléphone, ouvre la page [Releases](https://github.com/LuckyTheCookie/epiplan-android/releases)
+1. Sur le téléphone, ouvre la page [Releases](https://github.com/LuckyTheCookie/epiplan-mobile/releases)
    et télécharge `Epiplan-<version>-arm64.apk` (presque tous les téléphones récents) ou
    `Epiplan-<version>-universal.apk` (tous les processeurs, plus lourd).
 2. Ouvre le fichier. Android demande d'autoriser l'installation depuis le navigateur ou le

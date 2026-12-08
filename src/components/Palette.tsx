@@ -3,7 +3,7 @@ import { moduleColor } from "../lib/colors";
 import { hm, shortDay } from "../lib/format";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { fold } from "../lib/text";
-import { isAndroid, useBackClose } from "../lib/platform";
+import { isMobile, useBackClose } from "../lib/platform";
 import type { WeekItem } from "../lib/types";
 import { CornerDownLeft, Search } from "lucide-react";
 import { Kbd, useDialogFocus } from "./ui";
@@ -19,7 +19,7 @@ function Overlay({ label, onClose, children }: { label: string; onClose: () => v
     <div
       role="presentation"
       className={
-        isAndroid
+        isMobile
           ? "fixed inset-0 z-50 flex bg-background"
           : "fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-[2px]"
       }
@@ -32,7 +32,7 @@ function Overlay({ label, onClose, children }: { label: string; onClose: () => v
         tabIndex={-1}
         aria-label={label}
         className={
-          isAndroid
+          isMobile
             ? "dialog-in flex h-full w-full flex-col overflow-y-auto bg-card outline-none"
             : "dialog-in w-full max-w-xl overflow-hidden rounded-[20px] bg-card shadow-overlay outline-none"
         }
@@ -121,7 +121,7 @@ export function Palette({
         aria-activedescendant={results[active] ? `palette-opt-${active}` : undefined}
         className="h-14 min-w-0 flex-1 bg-transparent text-base text-fg outline-none focus-visible:outline-none"
       />
-      {isAndroid ? (
+      {isMobile ? (
         <button type="button" onClick={onClose} className="-mr-2 h-11 shrink-0 rounded-[12px] px-3 text-[14px] font-semibold text-accent-soft-foreground">
           Fermer
         </button>
@@ -130,7 +130,7 @@ export function Palette({
       )}
       </div>
       {/* WAI-ARIA combobox: focus stays in the input, which points at the active option. */}
-      <div id="palette-results" role="listbox" aria-label="Résultats" className={isAndroid ? "min-h-0 flex-1 overflow-y-auto p-2" : "max-h-[50vh] overflow-y-auto p-2"}>
+      <div id="palette-results" role="listbox" aria-label="Résultats" className={isMobile ? "min-h-0 flex-1 overflow-y-auto p-2" : "max-h-[50vh] overflow-y-auto p-2"}>
         {results.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted">Aucun résultat pour « {q} ».</p>}
         {results.map((c, i) => {
           const header = c.group !== lastGroup ? c.group : null;
@@ -161,7 +161,7 @@ export function Palette({
           );
         })}
       </div>
-      <p className={`gap-4 border-t border-line px-5 py-3 text-xs text-muted ${isAndroid ? "hidden" : "flex"}`}>
+      <p className={`gap-4 border-t border-line px-5 py-3 text-xs text-muted ${isMobile ? "hidden" : "flex"}`}>
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> choisir

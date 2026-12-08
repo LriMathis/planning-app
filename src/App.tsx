@@ -16,7 +16,7 @@ import type { Profile, ProjectView, RunSummary, Settings as Rules } from "./lib/
 import { peekCached } from "./lib/cache";
 import { newestFirst, projectState, resultLabel, viewOfRun, type MouliView } from "./lib/mouli";
 import { useWatcher } from "./lib/watcher";
-import { isAndroid, useBackClose } from "./lib/platform";
+import { isMobile, useBackClose } from "./lib/platform";
 import { Inbox } from "./pages/Inbox";
 import { Modules } from "./pages/Modules";
 import { PROJECTS_KEY } from "./pages/Projects";
@@ -173,7 +173,7 @@ export default function App() {
 
   // Android pauses the page in the background: coming back shows fresh data at once.
   useEffect(() => {
-    if (!isAndroid) return;
+    if (!isMobile) return;
     const onVisible = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -263,11 +263,11 @@ export default function App() {
 
   const commands = useMemo<Command[]>(
     () => [
-      ...NAV.map((n) => ({ id: `page-${n.key}`, group: "Pages", label: n.label, hint: isAndroid ? n.hint.replace(/ \(\d\)$/, "") : n.hint, run: () => setPage(n.key) })),
-      { id: "today", group: "Actions", label: "Aller à cette semaine", hint: isAndroid ? undefined : "T", run: () => goWeek(upcomingMonday()) },
+      ...NAV.map((n) => ({ id: `page-${n.key}`, group: "Pages", label: n.label, hint: isMobile ? n.hint.replace(/ \(\d\)$/, "") : n.hint, run: () => setPage(n.key) })),
+      { id: "today", group: "Actions", label: "Aller à cette semaine", hint: isMobile ? undefined : "T", run: () => goWeek(upcomingMonday()) },
       { id: "next", group: "Actions", label: "Semaine suivante", run: () => goWeek(addDays(upcomingMonday(), 7)) },
-      { id: "refresh", group: "Actions", label: "Actualiser", hint: isAndroid ? undefined : "Ctrl R", run: refresh },
-      ...(isAndroid ? [] : [{ id: "help", group: "Actions", label: "Raccourcis clavier", hint: "?", run: () => setOverlay("help") }]),
+      { id: "refresh", group: "Actions", label: "Actualiser", hint: isMobile ? undefined : "Ctrl R", run: refresh },
+      ...(isMobile ? [] : [{ id: "help", group: "Actions", label: "Raccourcis clavier", hint: "?", run: () => setOverlay("help") }]),
       { id: "mouli-results", group: "Mouli", label: "Résultats de la moulinette", run: () => openView("mouli", ROOTS.mouli) },
       // The last results and projects loaded: each opens its page (none before the first load).
       ...newestFirst(peekCached<RunSummary[]>("mouli:results") ?? []).flatMap((r) => {
@@ -332,13 +332,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setOverlay("palette")}
-                className={`flex items-center gap-2 rounded-[14px] bg-card-2 px-3 text-[13px] text-muted ${isAndroid ? "h-11" : "h-10"}`}
+                className={`flex items-center gap-2 rounded-[14px] bg-card-2 px-3 text-[13px] text-muted ${isMobile ? "h-11" : "h-10"}`}
               >
                 <Search className="size-4" aria-hidden />
                 Rechercher
               </button>
               {/* No Ctrl R on a phone. */}
-              {isAndroid && (
+              {isMobile && (
                 <button
                   type="button"
                   onClick={refresh}
@@ -406,7 +406,7 @@ export default function App() {
             )}
           </main>
 
-          {isAndroid ? <PhoneNav page={page} onPage={goPage} /> : <BottomNav page={page} onPage={goPage} />}
+          {isMobile ? <PhoneNav page={page} onPage={goPage} /> : <BottomNav page={page} onPage={goPage} />}
         </div>
 
         {openId !== null && (

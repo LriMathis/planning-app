@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isAndroid, RETRY } from "../lib/platform";
+import { isMobile, RETRY } from "../lib/platform";
 import { ChevronLeft, ChevronRight, Clock, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Users, X } from "lucide-react";
 import { api } from "../lib/api";
 import { prefetch, useCached, usePeek } from "../lib/cache";
@@ -304,7 +304,7 @@ export function Week({ settings, myCursus, version, start, onStart, span, onSpan
             aria-label="Rechercher dans la période"
             className="min-w-0 flex-1 bg-transparent text-fg outline-none focus-visible:outline-none"
           />
-          {!isAndroid && <Kbd>/</Kbd>}
+          {!isMobile && <Kbd>/</Kbd>}
         </label>
         {shown.length + promos.length > 0 && (
           <Select

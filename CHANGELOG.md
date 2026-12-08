@@ -1,5 +1,13 @@
 # Journal des versions
 
+## Prochaine version
+
+Le repo devient LuckyTheCookie/epiplan-mobile : Android et iPhone.
+
+- **iPhone** : `.ipa` non signé, compilé par la CI macOS et attaché aux releases, à installer avec SideStore ou AltStore.
+- **Connexion sur iPhone** : même principe que sur Android, avec une WKWebView à part (plugin Swift `tauri-plugin-epilogin`), sans accès aux commandes de l'appli. Reconnexion silencieuse avec la session Microsoft gardée.
+- L'interface traite l'iPhone comme un téléphone : mêmes onglets, mêmes pages masquées qu'Android.
+
 ## Android 1.0.0 — 2026-12-08
 
 Première version Android (repo LuckyTheCookie/epiplan-android), à partir d'Epiplan 1.0.0.

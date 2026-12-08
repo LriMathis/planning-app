@@ -7,7 +7,7 @@ import {
     type Permission,
 } from "../lib/notify";
 import { DEFAULT_PREFS, isLinux, POPUP_STYLES, THEMES, usePrefs } from "../lib/prefs";
-import { isAndroid } from "../lib/platform";
+import { isAndroid, isIOS, isMobile } from "../lib/platform";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { TeamsSettings } from "../components/TeamsSettings";
 import { AccountSettings } from "../components/AccountSettings";
@@ -76,7 +76,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
 
     useEffect(() => {
         permission().then(setPerm);
-        if (!isAndroid) api.autostartState().then(setAutostart).catch(() => setAutostart(null));
+        if (!isMobile) api.autostartState().then(setAutostart).catch(() => setAutostart(null));
     }, []);
 
     const forget = () => {
@@ -146,7 +146,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                         ))}
                     </div>
                 </div>
-                {!isAndroid && (
+                {!isMobile && (
                     <FieldRow
                         label="Fenêtre transparente"
                         hint={
@@ -190,13 +190,15 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     label="Notifications du système"
                     hint={
                         perm === "granted"
-                            ? isAndroid
+                            ? isMobile
                                 ? "Autorisées. Elles arrivent quand l'app est ouverte ou en arrière-plan récent."
                                 : "Autorisées. Elles s'affichent quand la fenêtre n'est pas au premier plan."
                             : perm === "denied"
                               ? isAndroid
                                   ? "Refusées. Autorise-les dans Réglages Android › Applications › Epiplan › Notifications."
-                                  : "Refusées. Autorise « Epiplan » dans les réglages de notifications de ton système."
+                                  : isIOS
+                                    ? "Refusées. Autorise-les dans Réglages › Notifications › Epiplan."
+                                    : "Refusées. Autorise « Epiplan » dans les réglages de notifications de ton système."
                               : "Pas encore autorisées."
                     }
                 >
@@ -262,7 +264,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                         onChange={(v) => setPrefs({ reminderMinutes: v })}
                     />
                 </FieldRow>
-                {!isAndroid && (
+                {!isMobile && (
                     <FieldRow
                         label="Style du rappel"
                         hint="Une petite fenêtre par-dessus tout le reste, au lieu d'une notification. « Tester » en montre un exemple. Sous GNOME ou KDE, son placement prend effet au prochain lancement de l'app."
@@ -303,7 +305,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
 
             <TeamsSettings toast={toast} />
 
-            {!isAndroid && <ProjectsSettings toast={toast} onChanged={onChanged} />}
+            {!isMobile && <ProjectsSettings toast={toast} onChanged={onChanged} />}
 
             <Section title="Général">
                 <FieldRow label="Page d'ouverture">
@@ -330,7 +332,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 </FieldRow>
             </Section>
 
-            {!isAndroid && (
+            {!isMobile && (
                 <Section title="Démarrage">
                     {autostart?.hyprland ? (
                         <FieldRow
@@ -366,8 +368,8 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     label={writes ? "Inscriptions activées" : "Lecture seule"}
                     hint={
                         writes
-                            ? isAndroid
-                                ? "Activées d'office sur Android. Chaque inscription est vérifiée puis confirmée. 5 inscriptions au plus par lancement, toutes notées dans audit.jsonl."
+                            ? isMobile
+                                ? "Activées d'office sur téléphone. Chaque inscription est vérifiée puis confirmée. 5 inscriptions au plus par lancement, toutes notées dans audit.jsonl."
                                 : "Chaque inscription est vérifiée puis confirmée. 5 inscriptions au plus par lancement, toutes notées dans audit.jsonl."
                             : "Lance l'app avec EPIPLAN_ENABLE_WRITES=1 pour pouvoir t'inscrire. Le lanceur du menu le fait déjà."
                     }
@@ -382,13 +384,13 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 <FieldRow
                     label="Dossier de configuration"
                     hint={
-                        isAndroid
+                        isMobile
                             ? "Règles, jetons de connexion et journal des inscriptions, dans le stockage privé de l'app."
                             : "Règles, jetons de connexion (lisibles par toi seul) et journal des inscriptions."
                     }
                 >
                     <code className="rounded-[8px] bg-card-2 px-2 py-1 font-mono text-xs text-fg-2">
-                        {isAndroid ? "Stockage de l'app" : "~/.config/epiplan"}
+                        {isMobile ? "Stockage de l'app" : "~/.config/epiplan"}
                     </code>
                 </FieldRow>
                 <FieldRow
@@ -429,7 +431,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
                 </FieldRow>
             </Section>
 
-            {!isAndroid && (
+            {!isMobile && (
                 <Section title="Raccourcis clavier">
                     <ul className="grid gap-x-6 sm:grid-cols-2">
                         {SHORTCUTS.map((s) => (

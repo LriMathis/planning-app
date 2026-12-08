@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type TeamsStatus } from "../lib/api";
 import { notify } from "../lib/notify";
 import { POPUP_STYLES, usePrefs } from "../lib/prefs";
-import { isAndroid } from "../lib/platform";
+import { isMobile } from "../lib/platform";
 import { sampleMessages } from "../lib/teams";
 import { Button, FieldRow, Section, Select, Switch, TextInput } from "./ui";
 
@@ -106,7 +106,7 @@ export function TeamsSettings({ toast }: { toast: (text: string) => void }) {
       <FieldRow label="Nouveaux messages" hint="Une notification pour chaque nouveau message du canal, vérifié à chaque actualisation.">
         <Switch label="Nouveaux messages Teams" checked={prefs.notifyTeams} onChange={(v) => setPrefs({ notifyTeams: v })} />
       </FieldRow>
-      {!isAndroid && (
+      {!isMobile && (
         <FieldRow
           label="Style des notifications"
           hint="Comme les rappels : une île, une carte ou une fenêtre au centre. Plusieurs messages d'un coup sont regroupés dans un seul popup."

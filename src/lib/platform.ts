@@ -1,12 +1,15 @@
 import { useEffect, useRef } from "react";
 
-// Which build runs: the Android app hides what only makes sense on a computer (tray, popup
-// windows, autostart, local project folders, keyboard shortcuts).
+// Which build runs: the phone apps (Android, iOS) hide what only makes sense on a computer (tray,
+// popup windows, autostart, local project folders, keyboard shortcuts).
 
-export const isAndroid = typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
+const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+export const isAndroid = /android/i.test(ua);
+export const isIOS = /iphone|ipad|ipod/i.test(ua);
+export const isMobile = isAndroid || isIOS;
 
 /** End of the "could not load" messages: no keyboard on a phone, the ↻ button of the top bar. */
-export const RETRY = isAndroid ? "Réessaie avec le bouton Actualiser ↻." : "Réessaie avec Ctrl+R.";
+export const RETRY = isMobile ? "Réessaie avec le bouton Actualiser ↻." : "Réessaie avec Ctrl+R.";
 
 /**
  * Android's back button closes the open panel (activity sheet, search, "Plus") instead of leaving

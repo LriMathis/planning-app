@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarDays, LogIn } from "lucide-react";
 import { api } from "../lib/api";
 import { frenchError } from "../lib/errors";
-import { isAndroid } from "../lib/platform";
+import { isMobile } from "../lib/platform";
 import { Button, Card } from "./ui";
 
 /** Shown instead of the pages while the app has no myEpitech session. */
@@ -29,7 +29,7 @@ export function SignIn() {
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight text-fg">Bienvenue sur Epiplan</h1>
           <p className="text-sm text-muted">
-            {isAndroid
+            {isMobile
               ? "La page my.epitech.eu s'ouvre : connecte-toi avec ton compte Office 365 Epitech. Elle se ferme d'elle-même une fois la connexion faite."
               : "Une fenêtre my.epitech.eu s'ouvre : connecte-toi avec ton compte Office 365 Epitech. Elle se ferme d'elle-même une fois la connexion faite."}
           </p>
