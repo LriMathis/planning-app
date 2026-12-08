@@ -6,6 +6,7 @@ import { deadlineLabel, deadlineTone, decimal, historyOfRun, projectState, resul
 import { useNow } from "../lib/now";
 import { defenseLabel, folderLabel, gitLabel, isArchivable, localLabel, localOf } from "../lib/workspace";
 import type { FileEntry, GitState, LocalProject, Overview, ProjectDetail, ProjectFile, ProjectView, RunSummary } from "../lib/types";
+import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Folder, FolderOpen, TriangleAlert } from "lucide-react";
 import { Button, Empty, PageHeader, Pill, Section, Select, StaleNotice } from "../components/ui";
 import { Back, Curve, DEADLINE_TEXT, groupLabel, Info, plural, RunRow, TONE_TEXT, when } from "../components/mouli";
 import { moduleColor } from "../lib/colors";
@@ -29,15 +30,16 @@ export function ProjectList({ version, open, onSettings }: { version: number; op
       sub={overview?.root ? `Dossier des projets : ${overview.config.root}` : "Tes projets de l'année, leurs échéances et leur dossier sur cet ordinateur."}
     >
       {overview && !overview.root && (
-        <Button variant="outline" onClick={onSettings}>
+        <Button variant="accent" onClick={onSettings}>
+          <FolderOpen className="size-4" />
           Choisir le dossier des projets
         </Button>
       )}
     </PageHeader>
   );
 
-  if (error && !projects) return <>{header}<Empty title="Les projets n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} /></>;
-  if (!projects) return <>{header}<Empty title="Chargement des projets…" /></>;
+  if (error && !projects) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="Les projets n'ont pas pu être chargés" text={`${error} Réessaie avec Ctrl+R.`} /></>;
+  if (!projects) return <>{header}<Empty icon={<Folder className="size-5" />} title="Chargement des projets…" /></>;
 
   const archive = overview?.config.archive ?? "archive";
   const by = (s: string) => projects.filter((p) => projectState(p, now) === s);
@@ -53,7 +55,7 @@ export function ProjectList({ version, open, onSettings }: { version: number; op
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 pb-6">
       {header}
       <StaleNotice error={error} savedAt={savedAt} />
       <Section title="En cours" hint={current.length ? "L'échéance la plus proche d'abord." : undefined}>
@@ -61,22 +63,29 @@ export function ProjectList({ version, open, onSettings }: { version: number; op
       </Section>
       {upcoming.length > 0 && <Section title="À venir">{upcoming.map(row)}</Section>}
       {past.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-[13px] text-muted hover:text-fg">{plural(past.length, "projet terminé", "projets terminés")}</summary>
-          <div className="mt-2 divide-y divide-line rounded-lg border border-line bg-card/50">{past.map(row)}</div>
-        </details>
+        <Fold title={plural(past.length, "projet terminé", "projets terminés")}>{past.map(row)}</Fold>
       )}
       {archived.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-[13px] text-muted hover:text-fg">Archivés ({archived.length})</summary>
-          <div className="mt-2 divide-y divide-line rounded-lg border border-line bg-card/50">
-            {archived.map((l) => (
-              <ArchivedRow key={l.path} l={l} p={projects.find((p) => p.id === l.projectId)} archive={archive} open={open} />
-            ))}
-          </div>
-        </details>
+        <Fold title={`Archivés (${archived.length})`}>
+          {archived.map((l) => (
+            <ArchivedRow key={l.path} l={l} p={projects.find((p) => p.id === l.projectId)} archive={archive} open={open} />
+          ))}
+        </Fold>
       )}
     </div>
+  );
+}
+
+/** A card that folds open (finished and archived projects). */
+function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-[20px] bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold text-fg-2 hover:text-fg [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="divide-y divide-line px-1 pb-2">{children}</div>
+    </details>
   );
 }
 
@@ -84,11 +93,16 @@ function ProjectRow({ p, now, local, showLocal, archive, onOpen }: { p: ProjectV
   const upcoming = projectState(p, now) === "upcoming";
   const group = groupLabel(p.group);
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-line/50">
-      <span className="h-10 w-1 shrink-0 rounded-full" style={{ background: moduleColor(p.unitCode) }} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium text-fg">{p.name}</span>
-        <span className="block truncate text-xs text-faint">
+    <button type="button" onClick={onOpen} className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] px-3 py-3 text-left transition-colors hover:bg-card-2">
+      <span
+        className="grid size-10 shrink-0 place-items-center rounded-[12px]"
+        style={{ background: `color-mix(in srgb, ${moduleColor(p.unitCode)} 18%, transparent)`, color: moduleColor(p.unitCode) }}
+      >
+        <Folder className="size-[18px]" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1 basis-48">
+        <span className="block truncate font-semibold text-fg">{p.name}</span>
+        <span className="block truncate text-xs text-muted">
           {p.unitCode}
           {group && ` · ${group}`}
           {p.lastRun && (
@@ -98,15 +112,15 @@ function ProjectRow({ p, now, local, showLocal, archive, onOpen }: { p: ProjectV
             </>
           )}
         </span>
-        {showLocal && <span className={`block truncate text-xs ${local ? "text-muted" : "text-faint"}`}>{localLabel(local, archive)}</span>}
+        {showLocal && <span className={`block truncate text-xs ${local ? "text-fg-2" : "text-muted"}`}>{localLabel(local, archive)}</span>}
       </span>
-      <span className="shrink-0 text-right text-xs">
+      <span className="ml-auto flex shrink-0 flex-col items-end gap-1 text-right text-xs">
         {upcoming ? (
-          <span className="block text-muted">Commence le {p.start ? longDay(p.start).toLowerCase() : "?"}</span>
+          <Pill tone="closed">Commence le {p.start ? longDay(p.start).toLowerCase() : "?"}</Pill>
         ) : (
-          <span className={`block font-medium ${DEADLINE_TEXT[deadlineTone(p.end, now)]}`}>{deadlineLabel(p.end, now)}</span>
+          <Pill tone={deadlineTone(p.end, now) === "urgent" ? "full" : deadlineTone(p.end, now) === "soon" ? "warn" : "open"}>{deadlineLabel(p.end, now)}</Pill>
         )}
-        {p.end && <span className="text-faint">Fin : {longDay(p.end).toLowerCase()}</span>}
+        {p.end && <span className="text-muted">Fin : {longDay(p.end).toLowerCase()}</span>}
       </span>
     </button>
   );
@@ -115,18 +129,18 @@ function ProjectRow({ p, now, local, showLocal, archive, onOpen }: { p: ProjectV
 function ArchivedRow({ l, p, archive, open }: { l: LocalProject; p?: ProjectView; archive: string; open: Open }) {
   const body = (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-[13px] text-fg">{p?.name ?? l.rel.split("/").at(-1)}</span>
-      <span className="block truncate font-mono text-xs text-faint">
+      <span className="block truncate font-semibold text-fg">{p?.name ?? l.rel.split("/").at(-1)}</span>
+      <span className="block truncate font-mono text-xs text-muted">
         {archive}/{l.rel}
       </span>
     </span>
   );
   return p ? (
-    <button type="button" onClick={() => open({ kind: "project", id: p.id, title: p.name })} className="flex w-full items-center px-4 py-2.5 text-left hover:bg-line/50">
+    <button type="button" onClick={() => open({ kind: "project", id: p.id, title: p.name })} className="flex w-full items-center rounded-[14px] px-3 py-2.5 text-left hover:bg-card-2">
       {body}
     </button>
   ) : (
-    <div className="flex px-4 py-2.5">{body}</div>
+    <div className="flex px-3 py-2.5">{body}</div>
   );
 }
 
@@ -162,15 +176,16 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
       <PageHeader title={p?.name ?? view.title} sub={p ? [p.unitCode, p.unitName].filter(Boolean).join(" · ") : undefined}>
         {p?.repo && (
           <Button variant="outline" onClick={() => api.openRepo(p.id).catch((e) => notify(String(e)))}>
-            GitHub ↗
+            <ExternalLink className="size-4" />
+            GitHub
           </Button>
         )}
       </PageHeader>
     </>
   );
 
-  if (error && !d) return <>{header}<Empty title="Ce projet n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} /></>;
-  if (!d || !p) return <>{header}<Empty title="Chargement du projet…" /></>;
+  if (error && !d) return <>{header}<Empty icon={<TriangleAlert className="size-5" />} title="Ce projet n'a pas pu être chargé" text={`${error} Réessaie avec Ctrl+R.`} /></>;
+  if (!d || !p) return <>{header}<Empty icon={<Folder className="size-5" />} title="Chargement du projet…" /></>;
 
   const showFile = async (f: FileEntry) => {
     if (isPdf(f)) {
@@ -196,14 +211,14 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
   const q = d.quota;
 
   return (
-    <div className="space-y-8 pb-10">
+    <div className="space-y-4 pb-10">
       {header}
       <StaleNotice error={error} savedAt={savedAt} />
 
       <Section>
         <Info label="Échéance">
-          <span className={`font-medium ${DEADLINE_TEXT[deadlineTone(p.end, now)]}`}>{deadlineLabel(p.end, now)}</span>
-          {p.end && <span className="text-faint"> · {when(p.end).toLowerCase()}</span>}
+          <span className={`font-semibold ${DEADLINE_TEXT[deadlineTone(p.end, now)]}`}>{deadlineLabel(p.end, now)}</span>
+          {p.end && <span className="text-muted"> · {when(p.end).toLowerCase()}</span>}
         </Info>
         {p.start && <Info label="Début">{when(p.start)}</Info>}
         {d.defense && <Info label="Défense">{defenseLabel(d.defense, d.archivableAt, now)}</Info>}
@@ -234,7 +249,7 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
 
       {d.description && (
         <Section title="Description">
-          <p className="max-w-prose px-4 py-3 text-[13px] leading-relaxed whitespace-pre-line text-muted">{d.description}</p>
+          <p className="max-w-prose px-4 py-3 leading-relaxed whitespace-pre-line text-fg-2">{d.description}</p>
         </Section>
       )}
 
@@ -248,11 +263,11 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
               type="button"
               disabled={a.eventId === null}
               onClick={() => a.eventId !== null && onOpenEvent(a.eventId)}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left enabled:hover:bg-line/50"
+              className="flex w-full items-center gap-3 rounded-[14px] px-3 py-3 text-left enabled:hover:bg-card-2"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] text-fg">{a.name}</span>
-                <span className="block text-xs text-faint">
+                <span className="block truncate font-semibold text-fg">{a.name}</span>
+                <span className="tnum block text-xs text-muted">
                   {a.start ? `${longDay(a.start)}, ${hm(a.start)}${a.end ? `–${hm(a.end)}` : ""}` : "Date à venir"}
                   {a.mandatory && " · obligatoire"}
                 </span>
@@ -269,10 +284,11 @@ export function ProjectPage({ view, version, open, back, onOpenEvent, onSettings
         ) : (
           d.files.map((f) => (
             <div key={f.path}>
-              <button type="button" onClick={() => showFile(f)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-line/50">
+              <button type="button" onClick={() => showFile(f)} className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left hover:bg-card-2">
+                <FileText className="size-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg">{f.path}</span>
-                <span className="shrink-0 text-xs text-faint">
-                  {file?.path === f.path && file.loading ? "Ouverture…" : isPdf(f) ? "PDF ↗" : f.size !== null ? sizeLabel(f.size) : ""}
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted">
+                  {file?.path === f.path && file.loading ? "Ouverture…" : isPdf(f) ? <>PDF <ExternalLink className="size-3" aria-hidden /></> : f.size !== null ? sizeLabel(f.size) : ""}
                 </span>
               </button>
               {file?.path === f.path && !file.loading && (file.error || file.data) && <FileBody id={p.id} file={file} />}
@@ -299,14 +315,14 @@ function MouliSection({ p, history, version, open }: { p: ProjectView; history: 
         <p className="px-4 py-3 text-[13px] text-muted">Pas encore de passage.</p>
       )}
       {runs && runs.length > 1 && (
-        <div className="px-2 py-2">
+        <div className="px-3 py-3">
           <Curve runs={runs} onOpen={(r) => open(viewOfRun(r))} />
         </div>
       )}
       {h && runs && runs.length > 0 && (
-        <button type="button" onClick={() => open(h)} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] text-muted hover:bg-line/50 hover:text-fg">
+        <button type="button" onClick={() => open(h)} className="flex w-full items-center justify-between rounded-[14px] px-3 py-3 text-left font-semibold text-accent-soft-foreground hover:bg-card-2">
           Tout l'historique
-          <span aria-hidden>›</span>
+          <ChevronRight className="size-4" aria-hidden />
         </button>
       )}
     </Section>
@@ -384,7 +400,7 @@ function Local({ p, d, overview, version, now, onSettings, onChanged, notify }: 
       <Info label="Dépôt">
         {p.repo ? (
           <span className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 truncate font-mono text-xs text-fg select-all">{https ? p.repo.https : p.repo.ssh}</code>
+            <code className="min-w-0 truncate rounded-[8px] bg-card-2 px-2 py-1 font-mono text-xs text-fg select-all">{https ? p.repo.https : p.repo.ssh}</code>
             <button
               type="button"
               onClick={() =>
@@ -393,8 +409,9 @@ function Local({ p, d, overview, version, now, onSettings, onChanged, notify }: 
                   .then(() => notify("Adresse de clonage copiée"))
                   .catch(() => notify("Copie impossible : sélectionne l'adresse à la main."))
               }
-              className="text-xs font-medium text-accent hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-accent-soft-foreground hover:underline"
             >
+              <Copy className="size-3.5" aria-hidden />
               Copier
             </button>
           </span>
@@ -404,8 +421,8 @@ function Local({ p, d, overview, version, now, onSettings, onChanged, notify }: 
       </Info>
       <Info label="Dossier">
         <span className={local ? "text-fg" : undefined}>{localLabel(local, archive)}</span>
-        {local && <span className="block truncate font-mono text-xs text-faint">{local.path}</span>}
-        {g && <span className={`block text-xs ${g.safe ? "text-green" : "text-yellow"}`}>{g.text}</span>}
+        {local && <span className="block truncate font-mono text-xs text-muted">{local.path}</span>}
+        {g && <span className={`block text-xs font-medium ${g.safe ? "text-success-soft-foreground" : "text-warning-soft-foreground"}`}>{g.text}</span>}
       </Info>
 
       {!local && p.repo && (
@@ -425,31 +442,33 @@ function Local({ p, d, overview, version, now, onSettings, onChanged, notify }: 
               {cloning?.state === "running" ? "Clonage…" : "Cloner"}
             </Button>
           </div>
-          <p className="text-xs text-faint">
+          <p className="text-xs text-muted">
             Dans {folder ? `${folder}/` : ""}
             {p.repo.name}
           </p>
-          {cloning?.state === "error" && <p className="text-[13px] text-red">{cloning.text}</p>}
+          {cloning?.state === "error" && <p className="text-[13px] text-danger-soft-foreground">{cloning.text}</p>}
         </div>
       )}
 
       {archivable && (
         <div className="space-y-2 px-4 py-3">
           {archiving === "confirm" ? (
-            <div className="space-y-2 rounded-md border border-yellow/50 bg-yellow/10 px-3 py-2 text-[13px] text-fg">
+            <div className="space-y-3 rounded-[14px] bg-warning-soft px-4 py-3 text-[13px] text-fg">
               <p>
                 {g && !g.safe ? `${g.text}.` : "L'état du dépôt n'a pas pu être vérifié."} Une fois archivé, le dossier est dans {archive}/{live!.rel}. Archiver quand même ?
               </p>
               <div className="flex gap-2">
-                <Button variant="danger" onClick={() => doArchive(true)}>
+                <Button size="sm" variant="solid-danger" onClick={() => doArchive(true)}>
                   Archiver quand même
                 </Button>
-                <Button onClick={() => setArchiving("idle")}>Annuler</Button>
+                <Button size="sm" variant="neutral" onClick={() => setArchiving("idle")}>
+                  Annuler
+                </Button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[13px] text-muted">
+              <p className="text-[13px] text-fg-2">
                 Défense passée : le dossier peut aller dans {archive}/{live!.rel}.
               </p>
               <Button variant="outline" disabled={archiving === "running"} onClick={() => (g?.safe ? doArchive(false) : setArchiving("confirm"))}>
@@ -457,7 +476,7 @@ function Local({ p, d, overview, version, now, onSettings, onChanged, notify }: 
               </Button>
             </div>
           )}
-          {archiveError && <p className="text-[13px] text-red">{archiveError}</p>}
+          {archiveError && <p className="text-[13px] text-danger-soft-foreground">{archiveError}</p>}
         </div>
       )}
     </Section>
@@ -465,13 +484,13 @@ function Local({ p, d, overview, version, now, onSettings, onChanged, notify }: 
 }
 
 function FileBody({ id, file }: { id: number; file: { path: string; data?: ProjectFile; error?: string } }) {
-  if (file.error) return <p className="px-4 pb-3 text-[13px] text-red">{file.error}</p>;
+  if (file.error) return <p className="px-4 pb-3 text-[13px] text-danger-soft-foreground">{file.error}</p>;
   const f = file.data!;
   if (f.text !== null)
     return (
       <div className="px-4 pb-3">
-        <pre className="max-h-[28rem] overflow-auto rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs whitespace-pre-wrap text-muted">{f.text}</pre>
-        {f.truncated && <p className="mt-1 text-xs text-faint">Texte coupé : fichier trop long.</p>}
+        <pre className="max-h-[28rem] overflow-auto rounded-[14px] bg-background px-4 py-3 font-mono text-xs whitespace-pre-wrap text-fg-2">{f.text}</pre>
+        {f.truncated && <p className="mt-1 text-xs text-muted">Texte coupé : fichier trop long.</p>}
       </div>
     );
   if (f.openable)
