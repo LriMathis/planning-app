@@ -102,9 +102,10 @@ jobs:
       - name: Check the signature
         if: env.ANDROID_KEYSTORE_PATH != ''
         run: |
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           for apk in out/*.apk; do
-            "$apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+            "$apksigner" verify "$apk"
+            echo "$apk: signature OK"
           done
 
       - uses: actions/upload-artifact@v4
