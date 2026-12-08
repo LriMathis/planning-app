@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Prochaine version
+## 0.3.0 — 2026-12-08
 
 - **Mouli** : nouvelle page (touche `5`, aussi dans `Ctrl K`). Le dernier passage de la moulinette sur chaque projet, le plus récent d'abord : tests réussis sur le total et pourcentage, échecs traduits (erreur de livraison, ne compile pas, aucun test réussi, coding style éliminatoire, plantage), coding style (erreurs, pénalité ou « trop d'erreurs »), couverture. Filtre « En échec seulement ».
 - Détail d'un passage : tests groupés par compétence (réussi, échoué, plantage, obligatoire) avec le message de la moulinette, erreurs de coding style par règle, erreur de livraison, fonctions interdites, couverture en lignes et branches, traces de compilation et d'analyse repliées.
@@ -10,7 +10,14 @@
 - **Archivage après la défense** : dès 18 h le jour de la défense (ou à l'ouverture suivante), le dossier du projet part dans `archive/<même chemin>` s'il n'y a rien à pousser, avec une notification ; sinon une notification « défense passée, mais des changements ne sont pas poussés » et un bouton « Archiver » qui demande confirmation. Réglable (« Archiver automatiquement après la défense », activé par défaut). Clonages et archivages notés dans `audit.jsonl`.
 - Notification « Nouveau résultat : <projet> — X/Y tests (Z %) » (ou un résumé groupé) à chaque actualisation ; un clic sur le message dans l'app ouvre le passage. Paramètres › Notifications › Résultats de la moulinette (activé par défaut).
 - Tout est en lecture seule : l'app ne lance jamais de moulinette. Seule la taille du groupe est gardée, jamais les logins des autres membres ; les correcteurs n'apparaissent pas. La liste des résultats est gardée sur le disque comme le planning ; ni le détail des passages, ni les projets (le nom du dépôt peut contenir le login de qui l'a créé).
+- **Relais Teams** : bouton « Demander une URL au relais » dans Paramètres › Teams, plus d'URL à coller. Le relais donne à chacun sa propre clé, liée à son compte my.epitech.eu (vérifié auprès d'Epitech, réservé à la promo), et redemander remplace l'ancienne. Saisie manuelle toujours possible pour un relais perso. Code du Worker dans `relay/`.
 - Les raccourcis changent : `5` Mouli, `6` Projets, `7` Règles, `8` Paramètres. Sur téléphone, la barre du bas tient les 8 pages avec des noms courts.
+- Propositions : les activités « Toujours proposer » par mot-clé (kick-off, bootstrap…) sont proposées même si elles chevauchent une inscription.
+- Paramètres › Projets : « Archiver maintenant » archive ce qui est dû, même avec l'archivage automatique désactivé.
+- Popups Teams : l'île suit le thème de l'app, la fenêtre se réduit avec la pastille, le texte de la carte centrale est tronqué proprement.
+- « Tester » une notification ne fige plus l'interface (#8).
+- Linux : le navigateur s'ouvre hors XWayland, l'entrée de menu correspond à la fenêtre, script d'installation pour Ubuntu.
+- Chaque version publiée sur GitHub contient le binaire Linux et les paquets .deb, .rpm et AppImage.
 
 ## 0.2.4 — 2026-12-07
 
