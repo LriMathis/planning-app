@@ -306,6 +306,10 @@ export default function App() {
                 onOpen={openEvent}
                 focusPerson={focusPerson}
                 onFocusPerson={setFocusPerson}
+                onRefresh={refresh}
+                upcoming={upcoming}
+                onPage={goPage}
+                onMouli={(v) => (v ? openView("mouli", v) : goPage("mouli"))}
               />
             ) : (
               <div className={`mx-auto px-4 py-4 md:px-1 md:py-1 ${page === "mouli" || page === "projects" ? "max-w-[1200px]" : "max-w-4xl"}`}>

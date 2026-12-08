@@ -89,13 +89,13 @@ function WeekGrid({ date, items, people, conflicts, hours, weekend, onOpen, owne
 
   // Activities over several days go above the hours, the others in their day's column.
   const { multi, byDay } = useMemo(() => {
-    const multi: WeekItem[] = [];
-    const byDay = new Map<string, WeekItem[]>();
+    const several: WeekItem[] = [];
+    const map = new Map<string, WeekItem[]>();
     for (const item of items) {
-      if (dayKey(item.event.start) !== dayKey(item.event.end)) multi.push(item);
-      else byDay.set(dayKey(item.event.start), [...(byDay.get(dayKey(item.event.start)) ?? []), item]);
+      if (dayKey(item.event.start) !== dayKey(item.event.end)) several.push(item);
+      else map.set(dayKey(item.event.start), [...(map.get(dayKey(item.event.start)) ?? []), item]);
     }
-    return { multi, byDay };
+    return { multi: several, byDay: map };
   }, [items]);
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -129,7 +129,7 @@ function WeekGrid({ date, items, people, conflicts, hours, weekend, onOpen, owne
           <div className="mb-2 grid gap-x-1.5 gap-y-1" style={{ gridTemplateColumns: cols }}>
             {multi.map((item) => {
               const startCol = Math.max(0, days.findIndex((d) => ymd(d) >= dayKey(item.event.start)));
-              const end = days.reduce((last, d, i) => (ymd(d) <= dayKey(item.event.end) ? i : last), days.length - 1);
+              const end = days.reduce((found, d, i) => (ymd(d) <= dayKey(item.event.end) ? i : found), days.length - 1);
               const l = lookOf(item, people, conflicts, owner);
               return (
                 <button
@@ -231,7 +231,7 @@ const PER_DAY = 3;
 function MonthGrid({ date, items, people, conflicts, onOpen, onWeek, owner = null }: Props) {
   const now = useNow();
   const first = mondayOf(date);
-  const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(first, w * 7 + d)));
+  const weeks = Array.from({ length: 6 }, (_w, w) => Array.from({ length: 7 }, (_d, d) => addDays(first, w * 7 + d)));
   const byDay = useMemo(() => {
     const map = new Map<string, WeekItem[]>();
     for (const item of items) map.set(dayKey(item.event.start), [...(map.get(dayKey(item.event.start)) ?? []), item]);

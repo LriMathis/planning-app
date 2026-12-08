@@ -722,6 +722,7 @@ textarea::placeholder {
 
   .kbd {
     @apply h-5 rounded-md bg-surface-tertiary px-1.5 text-[11px] font-semibold text-fg-2;
+    word-spacing: normal;
   }
 
   /* Progress bars: 8 px, rounded ends. */
