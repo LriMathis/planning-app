@@ -712,6 +712,9 @@ textarea::placeholder {
   .select__trigger {
     @apply items-center py-0;
   }
+  .select__value {
+    @apply text-sm;
+  }
   .select__popover,
   .popover {
     @apply rounded-[14px];
@@ -838,6 +841,9 @@ textarea::placeholder {
 .ev {
   --ev-tint: 22%;
   background: color-mix(in srgb, var(--ev) var(--ev-tint), var(--surface));
+}
+/* A block of the week grid: what it shows depends on its height. */
+.ev-box {
   container-type: size;
 }
 .ev.is-proposal {

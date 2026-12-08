@@ -292,7 +292,7 @@ export function CloseButton({ onClick, title = "Fermer (Échap)" }: { onClick: (
 /** `onOpen`: the toast is a button leading to what it announces (a new moulinette result). */
 export function Toast({ text, onOpen }: { text: string; onOpen?: () => void }) {
   const style =
-    "popup-in fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-[14px] bg-card-2 px-4 py-3 text-[13px] font-medium text-fg shadow-overlay";
+    "popup-in fixed bottom-24 left-1/2 z-50 md:bottom-6 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-[14px] bg-card-2 px-4 py-3 text-[13px] font-medium text-fg shadow-overlay";
   if (onOpen)
     return (
       <div role="status" className={style}>

@@ -198,7 +198,7 @@ function EventBlock({ item, look: l, onOpen }: { item: WeekItem; look: Look; onO
       type="button"
       onClick={() => onOpen(ev.id)}
       title={l.tooltip}
-      className={`ev flex size-full flex-col gap-0.5 overflow-hidden rounded-[12px] px-2.5 py-1.5 text-left transition-[filter] ${lookClass(l)}`}
+      className={`ev ev-box flex size-full flex-col gap-0.5 overflow-hidden rounded-[12px] px-2.5 py-1.5 text-left transition-[filter] ${lookClass(l)}`}
       style={colorVars(l.kind)}
     >
       <span className="truncate text-[13px] leading-snug font-semibold text-fg">
@@ -241,7 +241,7 @@ function MonthGrid({ date, items, people, conflicts, onOpen, onWeek, owner = nul
 
   return (
     <div className="overflow-x-auto pb-1">
-      <div className="min-w-[640px]">
+      <div className="min-w-[540px]">
         <div className="grid grid-cols-7 gap-1.5 pb-2">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
             <span key={d} className="text-center text-xs font-medium text-muted">
