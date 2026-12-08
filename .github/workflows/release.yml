@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      # Tag must be vX.Y.Z matching the version in src-tauri/tauri.conf.json.
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      # webkit2gtk (ubuntu-22.04) and libappindicator for tauri-plugin-notification (ubuntu-24.04).
+      - name: Install Linux bundle dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
+
+      # Tauri bundles the .deb/.rpm/appimage on the runner; also attach the raw binary
+      # so `install-linux.sh` users can just download it.
+      - name: Attach the raw binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp target/release/planning-app "target/release/epiplan-${{ matrix.os }}-x86_64"
+          gh release upload "${{ github.ref_name }}" \
+            "target/release/epiplan-${{ matrix.os }}-x86_64" \
+            --clobber
