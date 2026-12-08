@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Non publié
+
+- **Connexion intégrée** : bouton « Se connecter à myEpitech » au premier lancement, qui ouvre une fenêtre my.epitech.eu et se ferme une fois connecté. Les outils Python epiplan (`epiplan login`, `epilogin.py`) ne sont plus nécessaires ; `tokens.json` reste partagé avec eux.
+- Session expirée : reconnexion dans une fenêtre cachée avec la session Microsoft gardée ; sinon retour à l'écran de connexion, avec une notification si l'app est en arrière-plan.
+- Paramètres › Compte : se reconnecter, se déconnecter.
+
 ## 0.3.0 — 2026-12-08
 
 - **Mouli** : nouvelle page (touche `5`, aussi dans `Ctrl K`). Le dernier passage de la moulinette sur chaque projet, le plus récent d'abord : tests réussis sur le total et pourcentage, échecs traduits (erreur de livraison, ne compile pas, aucun test réussi, coding style éliminatoire, plantage), coding style (erreurs, pénalité ou « trop d'erreurs »), couverture. Filtre « En échec seulement ».

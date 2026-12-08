@@ -54,7 +54,7 @@ const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/Bad destination folder/i, () => "Ce dossier de destination n'est pas dans ton dossier des projets."],
   [/No repository for this project/i, () => "Pas de dépôt GitHub pour ce projet."],
   [/Already archived/i, () => "Ce projet est déjà archivé."],
-  [/Login failed|SSO fallback|HTTP 401/i, () => "Session myEpitech expirée et reconnexion impossible. Relance `epiplan login` dans un terminal."],
+  [/Not signed in to myEpitech|Login failed|SSO fallback|HTTP 401/i, () => "Pas connecté à myEpitech : reconnecte-toi depuis Paramètres > Compte."],
   [/HTTP 403/i, () => "myEpitech refuse cette action pour ton compte."],
   [/HTTP 404/i, () => "Élément introuvable sur myEpitech."],
   [/HTTP 5\d\d/i, () => "myEpitech ne répond pas correctement. Réessaie dans quelques minutes."],

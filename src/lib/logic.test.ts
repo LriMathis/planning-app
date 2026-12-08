@@ -153,7 +153,8 @@ describe("frenchError", () => {
 
   it("explains network and session problems", () => {
     expect(frenchError(new Error("error sending request for url"))).toMatch(/connexion/);
-    expect(frenchError("HTTP 401: Unauthorized")).toMatch(/epiplan login/);
+    expect(frenchError("HTTP 401: Unauthorized")).toMatch(/reconnecte-toi/);
+    expect(frenchError("Not signed in to myEpitech (no tokens; Connexion annulée.)")).toMatch(/Pas connecté/);
   });
 
   it("keeps unknown messages as they are", () => {

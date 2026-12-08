@@ -9,6 +9,7 @@ import {
 import { DEFAULT_PREFS, isLinux, POPUP_STYLES, THEMES, usePrefs } from "../lib/prefs";
 import { SHORTCUTS } from "../lib/shortcuts";
 import { TeamsSettings } from "../components/TeamsSettings";
+import { AccountSettings } from "../components/AccountSettings";
 import { ProjectsSettings } from "../components/ProjectsSettings";
 import {
     Button,
@@ -283,6 +284,8 @@ export function Settings({ writes, toast, onChanged }: Props) {
                     />
                 </FieldRow>
             </Section>
+
+            <AccountSettings toast={toast} />
 
             <TeamsSettings toast={toast} />
 
