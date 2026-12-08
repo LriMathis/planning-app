@@ -439,7 +439,7 @@ export function Settings({ writes, toast, onChanged }: Props) {
             </Section>
 
             <p className="text-center text-xs text-muted">
-                Planning 0.2.3, données my.epitech.eu
+                Epiplan {__APP_VERSION__}, données my.epitech.eu
             </p>
         </div>
     );
