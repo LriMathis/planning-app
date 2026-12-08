@@ -112,9 +112,11 @@ fn title_of(style: &str) -> &'static str {
     }
 }
 
+/// Async: a synchronous command runs on the main thread, and building a window there deadlocks
+/// on Windows (the whole UI hangs, as "Tester" did).
 #[tauri::command]
-pub fn show_reminder(app: AppHandle, current: State<'_, Current>, reminder: Popup) -> Result<(), String> {
-    show(&app, &current, reminder)
+pub async fn show_reminder(app: AppHandle, reminder: Popup) -> Result<(), String> {
+    show(&app, &app.state::<Current>(), reminder)
 }
 
 /// `planning-app --preview-reminder island|card|center`: shows an example, also in the running
