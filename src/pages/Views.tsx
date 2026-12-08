@@ -1,4 +1,3 @@
-import { PageHeader } from "../components/ui";
 import type { MouliView } from "../lib/mouli";
 import { HistoryPage, Results, RunPage } from "./Mouli";
 import { ProjectList, ProjectPage } from "./Projects";
@@ -13,6 +12,7 @@ type Props = {
   onOpenEvent: (id: number) => void;
   onSettings: () => void;
   onChanged: () => void;
+  onRefresh: () => void;
   notify: (text: string) => void;
 };
 
@@ -21,7 +21,7 @@ type Props = {
  * project), each with "Retour". Both pages can open the same views, so a run opened from a
  * project stays in Projets.
  */
-export function Views({ root, version, stack, onStack, onOpenEvent, onSettings, onChanged, notify }: Props) {
+export function Views({ root, version, stack, onStack, onOpenEvent, onSettings, onChanged, onRefresh, notify }: Props) {
   const view = stack.at(-1) ?? { kind: root };
   const open = (v: MouliView | null) => v && onStack([...stack, v]);
   const back = () => onStack(stack.length > 1 ? stack.slice(0, -1) : [{ kind: root }]);
@@ -38,11 +38,6 @@ export function Views({ root, version, stack, onStack, onOpenEvent, onSettings, 
     case "projects":
       return <ProjectList version={version} open={open} onSettings={onSettings} />;
     default:
-      return (
-        <div>
-          <PageHeader title="Mouli" sub="Dernier passage de la moulinette sur chaque projet." />
-          <Results version={version} open={open} />
-        </div>
-      );
+      return <Results version={version} open={open} onRefresh={onRefresh} />;
   }
 }

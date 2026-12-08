@@ -328,6 +328,7 @@ export default function App() {
                     onOpenEvent={(id) => openEvent(id)}
                     onSettings={() => setPage("settings")}
                     onChanged={refresh}
+                    onRefresh={refresh}
                     notify={notify}
                   />
                 )}
