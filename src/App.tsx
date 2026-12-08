@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { EventDialog } from "./components/EventDialog";
 import { Palette, ShortcutsHelp, type Command } from "./components/Palette";
 import { BottomNav, NAV, Sidebar, type Page } from "./components/Sidebar";
-import { Toast } from "./components/ui";
+import { Spinner } from "@heroui/react";
+import { Search } from "lucide-react";
+import { Button, Toast } from "./components/ui";
 import { api } from "./lib/api";
 import { addDays, mondayOf, upcomingMonday } from "./lib/format";
 import { applyTheme, loadPrefs, PrefsContext, savePrefs, THEMES, type Prefs } from "./lib/prefs";
@@ -24,8 +26,13 @@ import { Week } from "./pages/Week";
 type ViewsPage = "mouli" | "projects";
 const ROOTS: Record<ViewsPage, MouliView> = { mouli: { kind: "results" }, projects: { kind: "projects" } };
 
-const typing = (e: KeyboardEvent) =>
-  e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+/** Typing in a field, or moving in a list (a select's options, tabs): single keys are not shortcuts there. */
+const typing = (e: KeyboardEvent) => {
+  const t = e.target;
+  if (t instanceof HTMLInputElement) return !["checkbox", "radio"].includes(t.type);
+  if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return true;
+  return t instanceof Element && t.closest('[role="listbox"], [role="menu"]') !== null;
+};
 
 export default function App() {
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
@@ -238,20 +245,19 @@ export default function App() {
     return (
       <div className="grid h-full place-items-center p-6 text-center">
         {bootError ? (
-          <div className="max-w-sm space-y-3">
-            <p className="font-medium text-fg">Tes règles n'ont pas pu être lues</p>
+          <div className="max-w-sm space-y-3 rounded-[20px] bg-card p-6">
+            <p className="text-base font-bold text-fg">Tes règles n'ont pas pu être lues</p>
             <p className="text-[13px] text-muted">{bootError}</p>
-            <p className="text-xs text-faint">Fichier : ~/.config/epiplan/planning_app.json</p>
-            <button
-              type="button"
-              onClick={() => setBoot((b) => b + 1)}
-              className="h-8 rounded-md border border-line-strong px-3 text-[13px] text-fg hover:bg-line"
-            >
+            <p className="font-mono text-xs text-muted">~/.config/epiplan/planning_app.json</p>
+            <Button variant="primary" onClick={() => setBoot((b) => b + 1)}>
               Réessayer
-            </button>
+            </Button>
           </div>
         ) : (
-          <p className="text-[13px] text-muted">Chargement…</p>
+          <p className="flex items-center gap-3 text-muted">
+            <Spinner size="sm" />
+            Chargement…
+          </p>
         )}
       </div>
     );
@@ -259,7 +265,7 @@ export default function App() {
   return (
     <PrefsContext.Provider value={{ prefs, setPrefs }}>
       <PeopleContext.Provider value={people}>
-      <div className="flex h-full">
+      <div className="flex h-full gap-4 md:p-4">
         <Sidebar
           page={page}
           onPage={goPage}
@@ -267,6 +273,7 @@ export default function App() {
           weekStart={weekStart}
           onPickDay={(d) => setWeekStart(mondayOf(d))}
           writes={writes}
+          version={version}
           onRefresh={refresh}
           onSearch={() => setOverlay("palette")}
           friends={friends}
@@ -274,13 +281,14 @@ export default function App() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Phone: compact top bar with search; BottomNav replaces the sidebar. */}
-          <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5 md:hidden">
-            <p className="text-[15px] font-semibold text-fg">Epiplan</p>
+          <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1 md:hidden">
+            <p className="text-[17px] font-bold tracking-tight text-fg">Epiplan</p>
             <button
               type="button"
               onClick={() => setOverlay("palette")}
-              className="h-8 rounded-md border border-line px-3 text-[13px] text-muted"
+              className="flex h-10 items-center gap-2 rounded-[14px] bg-card-2 px-3 text-[13px] text-muted"
             >
+              <Search className="size-4" aria-hidden />
               Rechercher
             </button>
           </header>
@@ -300,7 +308,7 @@ export default function App() {
                 onFocusPerson={setFocusPerson}
               />
             ) : (
-              <div className="mx-auto max-w-3xl px-4 py-6 sm:px-5 lg:px-8 lg:py-8">
+              <div className={`mx-auto px-4 py-4 md:px-1 md:py-1 ${page === "mouli" || page === "projects" ? "max-w-[1200px]" : "max-w-4xl"}`}>
                 {page === "inbox" && (
                   <Inbox writes={writes} version={version} notify={notify} onOpen={openEvent} onChanged={refresh} upcoming={upcoming} />
                 )}
