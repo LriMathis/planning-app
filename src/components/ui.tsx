@@ -324,9 +324,11 @@ export function FieldRow({ label, hint, children }: { label: string; hint?: Reac
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <HSwitch isSelected={checked} onChange={onChange} isDisabled={disabled} aria-label={label}>
-      <HSwitch.Control>
-        <HSwitch.Thumb />
-      </HSwitch.Control>
+      <HSwitch.Content>
+        <HSwitch.Control>
+          <HSwitch.Thumb />
+        </HSwitch.Control>
+      </HSwitch.Content>
     </HSwitch>
   );
 }

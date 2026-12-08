@@ -173,8 +173,9 @@ export function Week({ settings, myCursus, version, start, onStart, span, onSpan
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
       if ((t instanceof HTMLInputElement && !["checkbox", "radio"].includes(t.type)) || t instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
-      // Arrows move inside tabs and lists (period, status, a select's options) there.
-      if (t instanceof Element && t.closest('[role="tablist"], [role="listbox"], [role="menu"]')) return;
+      // Arrows move between tabs (period, status); a select's open list takes every key.
+      if (t instanceof Element && t.closest('[role="listbox"], [role="menu"]')) return;
+      if (t instanceof Element && t.closest('[role="tablist"]') && e.key.startsWith("Arrow")) return;
       if (document.querySelector('[role="dialog"]')) return;
       if (e.key === "ArrowLeft") onStart(period.step(-1));
       else if (e.key === "ArrowRight") onStart(period.step(1));
