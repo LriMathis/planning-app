@@ -1,26 +1,94 @@
 @import "tailwindcss";
+@import "@heroui/styles";
 
-/* Default theme: Tokyo Night, the palette of Ghostty, VS Code and ~/.config/gtk-4.0/gtk.css.
-   Other themes override the same variables below; every utility (bg-card, text-muted…) follows. */
-@theme {
-  --font-sans: "Ubuntu Sans", "Ubuntu", "Segoe UI Variable", "Segoe UI", -apple-system, system-ui, sans-serif;
-  --color-bg: #101018;
-  --color-bg-deep: #0c0c12;
-  --color-card: #16161e;
-  --color-line: #1f2335;
-  --color-line-strong: #283457;
-  --color-fg: #c0caf5;
-  --color-muted: #a9b1d6;
-  --color-faint: #7780a9;
-  --color-accent: #bb9af7;
-  --color-blue: #7aa2f7;
-  --color-green: #9ece6a;
-  --color-yellow: #e0af68;
-  --color-red: #f7768e;
+/*
+ * Look: HeroUI (dark). Every colour comes from a theme's source tokens (--t-*), mapped once below
+ * onto HeroUI's variables (--background, --surface, --accent…) and the app's own (fg-2, info,
+ * secondary, --mod-*). The default theme is HeroUI's own palette; the other themes keep their
+ * colours with the same shapes. Unlayered on purpose: these beat HeroUI's layered defaults.
+ */
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
+
+  --color-fg: var(--foreground);
+  --color-fg-2: var(--fg-2);
+  --color-card: var(--surface);
+  --color-card-2: var(--surface-secondary);
+  --color-card-3: var(--surface-tertiary);
+  --color-line: var(--separator);
+  --color-line-strong: var(--border);
+
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-secondary-soft-foreground: var(--secondary-soft-foreground);
+
+  --radius-card: 20px;
+  --radius-control: 14px;
 }
 
-/* Module family colours (read by lib/colors.ts). */
-:root {
+/* ───────────── Themes: source tokens ───────────── */
+
+/* HeroUI dark: the default. */
+:root,
+:root[data-theme="heroui"] {
+  --t-bg: #000000;
+  --t-card: #18181b;
+  --t-card-2: #27272a;
+  --t-card-3: #3f3f46;
+  --t-fg: #ecedee;
+  --t-fg-2: #d4d4d8;
+  --t-muted: #a1a1aa;
+  --t-accent: #006fee;
+  --t-on-accent: #ffffff;
+  --t-accent-text: #66aaf9;
+  --t-info: #006fee;
+  --t-info-text: #66aaf9;
+  --t-success: #17c964;
+  --t-success-text: #45d483;
+  --t-warning: #f5a524;
+  --t-warning-text: #f7b750;
+  --t-danger: #f31260;
+  --t-danger-text: #f871a0;
+  --t-secondary: #9353d3;
+  --t-secondary-text: #c9a9e9;
+  --mod-cpe: #66aaf9;
+  --mod-mul: #06b7db;
+  --mod-mat: #f7b750;
+  --mod-psu: #45d483;
+  --mod-cus: #7ee7fc;
+  --mod-inn: #c9a9e9;
+  --mod-adm: #a1a1aa;
+  --mod-pro: #ff9f5a;
+  --mod-eng: #f871a0;
+  --mod-x: #66aaf9;
+}
+
+:root[data-theme="night"] {
+  --t-bg: #0c0c12;
+  --t-card: #16161e;
+  --t-card-2: #1f2335;
+  --t-card-3: #283457;
+  --t-fg: #c0caf5;
+  --t-fg-2: #a9b1d6;
+  --t-muted: #7780a9;
+  --t-accent: #bb9af7;
+  --t-on-accent: #0c0c12;
+  --t-accent-text: #bb9af7;
+  --t-info: #7aa2f7;
+  --t-info-text: #7aa2f7;
+  --t-success: #9ece6a;
+  --t-success-text: #9ece6a;
+  --t-warning: #e0af68;
+  --t-warning-text: #e0af68;
+  --t-danger: #f7768e;
+  --t-danger-text: #f7768e;
+  --t-secondary: #bb9af7;
+  --t-secondary-text: #bb9af7;
   --mod-cpe: #7aa2f7;
   --mod-mul: #73daca;
   --mod-mat: #e0af68;
@@ -31,23 +99,29 @@
   --mod-pro: #ff9e64;
   --mod-eng: #2ac3de;
   --mod-x: #7aa2f7;
-  color-scheme: dark;
 }
 
 :root[data-theme="mocha"] {
-  --color-bg: #1e1e2e;
-  --color-bg-deep: #181825;
-  --color-card: #232334;
-  --color-line: #313244;
-  --color-line-strong: #45475a;
-  --color-fg: #cdd6f4;
-  --color-muted: #bac2de;
-  --color-faint: #878c9d;
-  --color-accent: #cba6f7;
-  --color-blue: #89b4fa;
-  --color-green: #a6e3a1;
-  --color-yellow: #f9e2af;
-  --color-red: #f38ba8;
+  --t-bg: #181825;
+  --t-card: #232334;
+  --t-card-2: #313244;
+  --t-card-3: #45475a;
+  --t-fg: #cdd6f4;
+  --t-fg-2: #bac2de;
+  --t-muted: #878c9d;
+  --t-accent: #cba6f7;
+  --t-on-accent: #181825;
+  --t-accent-text: #cba6f7;
+  --t-info: #89b4fa;
+  --t-info-text: #89b4fa;
+  --t-success: #a6e3a1;
+  --t-success-text: #a6e3a1;
+  --t-warning: #f9e2af;
+  --t-warning-text: #f9e2af;
+  --t-danger: #f38ba8;
+  --t-danger-text: #f38ba8;
+  --t-secondary: #cba6f7;
+  --t-secondary-text: #cba6f7;
   --mod-cpe: #89b4fa;
   --mod-mul: #94e2d5;
   --mod-mat: #f9e2af;
@@ -61,19 +135,26 @@
 }
 
 :root[data-theme="nord"] {
-  --color-bg: #2e3440;
-  --color-bg-deep: #272c36;
-  --color-card: #333a47;
-  --color-line: #3b4252;
-  --color-line-strong: #4c566a;
-  --color-fg: #eceff4;
-  --color-muted: #d8dee9;
-  --color-faint: #99a6b5;
-  --color-accent: #88c0d0;
-  --color-blue: #8aaac7;
-  --color-green: #a3be8c;
-  --color-yellow: #ebcb8b;
-  --color-red: #d39597;
+  --t-bg: #272c36;
+  --t-card: #333a47;
+  --t-card-2: #3b4252;
+  --t-card-3: #4c566a;
+  --t-fg: #eceff4;
+  --t-fg-2: #d8dee9;
+  --t-muted: #99a6b5;
+  --t-accent: #88c0d0;
+  --t-on-accent: #272c36;
+  --t-accent-text: #88c0d0;
+  --t-info: #8aaac7;
+  --t-info-text: #8aaac7;
+  --t-success: #a3be8c;
+  --t-success-text: #a3be8c;
+  --t-warning: #ebcb8b;
+  --t-warning-text: #ebcb8b;
+  --t-danger: #d39597;
+  --t-danger-text: #d39597;
+  --t-secondary: #b48ead;
+  --t-secondary-text: #88c0d0;
   --mod-cpe: #81a1c1;
   --mod-mul: #8fbcbb;
   --mod-mat: #ebcb8b;
@@ -87,20 +168,26 @@
 }
 
 :root[data-theme="gruvbox"] {
-  color-scheme: dark;
-  --color-bg: #282828;
-  --color-bg-deep: #1d2021;
-  --color-card: #32302f;
-  --color-line: #3c3836;
-  --color-line-strong: #504945;
-  --color-fg: #ebdbb2;
-  --color-muted: #d5c4a1;
-  --color-faint: #a89984;
-  --color-accent: #d3869b;
-  --color-blue: #83a598;
-  --color-green: #b8bb26;
-  --color-yellow: #fabd2f;
-  --color-red: #fc6c5b;
+  --t-bg: #1d2021;
+  --t-card: #32302f;
+  --t-card-2: #3c3836;
+  --t-card-3: #504945;
+  --t-fg: #ebdbb2;
+  --t-fg-2: #d5c4a1;
+  --t-muted: #a89984;
+  --t-accent: #d3869b;
+  --t-on-accent: #1d2021;
+  --t-accent-text: #d3869b;
+  --t-info: #83a598;
+  --t-info-text: #83a598;
+  --t-success: #b8bb26;
+  --t-success-text: #b8bb26;
+  --t-warning: #fabd2f;
+  --t-warning-text: #fabd2f;
+  --t-danger: #fc6c5b;
+  --t-danger-text: #fc6c5b;
+  --t-secondary: #d3869b;
+  --t-secondary-text: #d3869b;
   --mod-cpe: #83a598;
   --mod-mul: #8ec07c;
   --mod-mat: #fabd2f;
@@ -114,20 +201,26 @@
 }
 
 :root[data-theme="dracula"] {
-  color-scheme: dark;
-  --color-bg: #282a36;
-  --color-bg-deep: #21222c;
-  --color-card: #2e303e;
-  --color-line: #343746;
-  --color-line-strong: #44475a;
-  --color-fg: #f8f8f2;
-  --color-muted: #e2e2dc;
-  --color-faint: #a5abc8;
-  --color-accent: #bd93f9;
-  --color-blue: #8be9fd;
-  --color-green: #50fa7b;
-  --color-yellow: #f1fa8c;
-  --color-red: #ff6e6e;
+  --t-bg: #21222c;
+  --t-card: #2e303e;
+  --t-card-2: #343746;
+  --t-card-3: #44475a;
+  --t-fg: #f8f8f2;
+  --t-fg-2: #e2e2dc;
+  --t-muted: #a5abc8;
+  --t-accent: #bd93f9;
+  --t-on-accent: #21222c;
+  --t-accent-text: #bd93f9;
+  --t-info: #8be9fd;
+  --t-info-text: #8be9fd;
+  --t-success: #50fa7b;
+  --t-success-text: #50fa7b;
+  --t-warning: #f1fa8c;
+  --t-warning-text: #f1fa8c;
+  --t-danger: #ff6e6e;
+  --t-danger-text: #ff6e6e;
+  --t-secondary: #ff79c6;
+  --t-secondary-text: #ff79c6;
   --mod-cpe: #bd93f9;
   --mod-mul: #8be9fd;
   --mod-mat: #f1fa8c;
@@ -141,20 +234,26 @@
 }
 
 :root[data-theme="rosepine"] {
-  color-scheme: dark;
-  --color-bg: #191724;
-  --color-bg-deep: #121019;
-  --color-card: #1f1d2e;
-  --color-line: #26233a;
-  --color-line-strong: #403d52;
-  --color-fg: #e0def4;
-  --color-muted: #c7c4de;
-  --color-faint: #908caa;
-  --color-accent: #c4a7e7;
-  --color-blue: #9ccfd8;
-  --color-green: #95c7a3;
-  --color-yellow: #f6c177;
-  --color-red: #eb6f92;
+  --t-bg: #121019;
+  --t-card: #1f1d2e;
+  --t-card-2: #26233a;
+  --t-card-3: #403d52;
+  --t-fg: #e0def4;
+  --t-fg-2: #c7c4de;
+  --t-muted: #908caa;
+  --t-accent: #c4a7e7;
+  --t-on-accent: #121019;
+  --t-accent-text: #c4a7e7;
+  --t-info: #9ccfd8;
+  --t-info-text: #9ccfd8;
+  --t-success: #95c7a3;
+  --t-success-text: #95c7a3;
+  --t-warning: #f6c177;
+  --t-warning-text: #f6c177;
+  --t-danger: #eb6f92;
+  --t-danger-text: #eb6f92;
+  --t-secondary: #c4a7e7;
+  --t-secondary-text: #c4a7e7;
   --mod-cpe: #9ccfd8;
   --mod-mul: #3e8fb0;
   --mod-mat: #f6c177;
@@ -168,20 +267,26 @@
 }
 
 :root[data-theme="github-dark"] {
-  color-scheme: dark;
-  --color-bg: #0d1117;
-  --color-bg-deep: #010409;
-  --color-card: #161b22;
-  --color-line: #21262d;
-  --color-line-strong: #30363d;
-  --color-fg: #e6edf3;
-  --color-muted: #c9d1d9;
-  --color-faint: #8b949e;
-  --color-accent: #58a6ff;
-  --color-blue: #79c0ff;
-  --color-green: #3fb950;
-  --color-yellow: #d29922;
-  --color-red: #f85149;
+  --t-bg: #010409;
+  --t-card: #161b22;
+  --t-card-2: #21262d;
+  --t-card-3: #30363d;
+  --t-fg: #e6edf3;
+  --t-fg-2: #c9d1d9;
+  --t-muted: #8b949e;
+  --t-accent: #58a6ff;
+  --t-on-accent: #010409;
+  --t-accent-text: #58a6ff;
+  --t-info: #79c0ff;
+  --t-info-text: #79c0ff;
+  --t-success: #3fb950;
+  --t-success-text: #3fb950;
+  --t-warning: #d29922;
+  --t-warning-text: #d29922;
+  --t-danger: #f85149;
+  --t-danger-text: #f85149;
+  --t-secondary: #bc8cff;
+  --t-secondary-text: #bc8cff;
   --mod-cpe: #58a6ff;
   --mod-mul: #39c5cf;
   --mod-mat: #d29922;
@@ -195,20 +300,26 @@
 }
 
 :root[data-theme="onedark"] {
-  color-scheme: dark;
-  --color-bg: #282c34;
-  --color-bg-deep: #21252b;
-  --color-card: #2c313a;
-  --color-line: #353b45;
-  --color-line-strong: #3e4451;
-  --color-fg: #abb2bf;
-  --color-muted: #9da5b4;
-  --color-faint: #939aa5;
-  --color-accent: #c87dde;
-  --color-blue: #61afef;
-  --color-green: #98c379;
-  --color-yellow: #e5c07b;
-  --color-red: #e37b83;
+  --t-bg: #21252b;
+  --t-card: #2c313a;
+  --t-card-2: #353b45;
+  --t-card-3: #3e4451;
+  --t-fg: #abb2bf;
+  --t-fg-2: #9da5b4;
+  --t-muted: #939aa5;
+  --t-accent: #c87dde;
+  --t-on-accent: #21252b;
+  --t-accent-text: #c87dde;
+  --t-info: #61afef;
+  --t-info-text: #61afef;
+  --t-success: #98c379;
+  --t-success-text: #98c379;
+  --t-warning: #e5c07b;
+  --t-warning-text: #e5c07b;
+  --t-danger: #e37b83;
+  --t-danger-text: #e37b83;
+  --t-secondary: #c678dd;
+  --t-secondary-text: #c87dde;
   --mod-cpe: #61afef;
   --mod-mul: #56b6c2;
   --mod-mat: #e5c07b;
@@ -222,20 +333,26 @@
 }
 
 :root[data-theme="solarized-dark"] {
-  color-scheme: dark;
-  --color-bg: #002b36;
-  --color-bg-deep: #00212b;
-  --color-card: #073642;
-  --color-line: #0a4250;
-  --color-line-strong: #2c5560;
-  --color-fg: #eee8d5;
-  --color-muted: #93a1a1;
-  --color-faint: #8d9d9e;
-  --color-accent: #9296d3;
-  --color-blue: #4fa1db;
-  --color-green: #91a31a;
-  --color-yellow: #bc951a;
-  --color-red: #e87a78;
+  --t-bg: #00212b;
+  --t-card: #073642;
+  --t-card-2: #0a4250;
+  --t-card-3: #2c5560;
+  --t-fg: #eee8d5;
+  --t-fg-2: #93a1a1;
+  --t-muted: #8d9d9e;
+  --t-accent: #9296d3;
+  --t-on-accent: #00212b;
+  --t-accent-text: #9296d3;
+  --t-info: #4fa1db;
+  --t-info-text: #4fa1db;
+  --t-success: #91a31a;
+  --t-success-text: #91a31a;
+  --t-warning: #bc951a;
+  --t-warning-text: #bc951a;
+  --t-danger: #e87a78;
+  --t-danger-text: #e87a78;
+  --t-secondary: #6c71c4;
+  --t-secondary-text: #9296d3;
   --mod-cpe: #268bd2;
   --mod-mul: #2aa198;
   --mod-mat: #b58900;
@@ -249,20 +366,26 @@
 }
 
 :root[data-theme="everforest"] {
-  color-scheme: dark;
-  --color-bg: #2d353b;
-  --color-bg-deep: #232a2e;
-  --color-card: #343f44;
-  --color-line: #3d484d;
-  --color-line-strong: #475258;
-  --color-fg: #d3c6aa;
-  --color-muted: #c4b9a0;
-  --color-faint: #a1aca4;
-  --color-accent: #d699b6;
-  --color-blue: #7fbbb3;
-  --color-green: #a7c080;
-  --color-yellow: #dbbc7f;
-  --color-red: #ea9193;
+  --t-bg: #232a2e;
+  --t-card: #343f44;
+  --t-card-2: #3d484d;
+  --t-card-3: #475258;
+  --t-fg: #d3c6aa;
+  --t-fg-2: #c4b9a0;
+  --t-muted: #a1aca4;
+  --t-accent: #d699b6;
+  --t-on-accent: #232a2e;
+  --t-accent-text: #d699b6;
+  --t-info: #7fbbb3;
+  --t-info-text: #7fbbb3;
+  --t-success: #a7c080;
+  --t-success-text: #a7c080;
+  --t-warning: #dbbc7f;
+  --t-warning-text: #dbbc7f;
+  --t-danger: #ea9193;
+  --t-danger-text: #ea9193;
+  --t-secondary: #d699b6;
+  --t-secondary-text: #d699b6;
   --mod-cpe: #7fbbb3;
   --mod-mul: #83c092;
   --mod-mat: #dbbc7f;
@@ -276,20 +399,26 @@
 }
 
 :root[data-theme="kanagawa"] {
-  color-scheme: dark;
-  --color-bg: #1f1f28;
-  --color-bg-deep: #16161d;
-  --color-card: #2a2a37;
-  --color-line: #363646;
-  --color-line-strong: #54546d;
-  --color-fg: #dcd7ba;
-  --color-muted: #c8c093;
-  --color-faint: #a6a69c;
-  --color-accent: #9f8bbe;
-  --color-blue: #7e9cd8;
-  --color-green: #98bb6c;
-  --color-yellow: #e6c384;
-  --color-red: #e56e7b;
+  --t-bg: #16161d;
+  --t-card: #2a2a37;
+  --t-card-2: #363646;
+  --t-card-3: #54546d;
+  --t-fg: #dcd7ba;
+  --t-fg-2: #c8c093;
+  --t-muted: #a6a69c;
+  --t-accent: #9f8bbe;
+  --t-on-accent: #16161d;
+  --t-accent-text: #9f8bbe;
+  --t-info: #7e9cd8;
+  --t-info-text: #7e9cd8;
+  --t-success: #98bb6c;
+  --t-success-text: #98bb6c;
+  --t-warning: #e6c384;
+  --t-warning-text: #e6c384;
+  --t-danger: #e56e7b;
+  --t-danger-text: #e56e7b;
+  --t-secondary: #957fb8;
+  --t-secondary-text: #9f8bbe;
   --mod-cpe: #7e9cd8;
   --mod-mul: #7aa89f;
   --mod-mat: #e6c384;
@@ -303,20 +432,26 @@
 }
 
 :root[data-theme="macchiato"] {
-  color-scheme: dark;
-  --color-bg: #24273a;
-  --color-bg-deep: #1e2030;
-  --color-card: #2a2e44;
-  --color-line: #363a4f;
-  --color-line-strong: #494d64;
-  --color-fg: #cad3f5;
-  --color-muted: #b8c0e0;
-  --color-faint: #a5adcb;
-  --color-accent: #c6a0f6;
-  --color-blue: #8aadf4;
-  --color-green: #a6da95;
-  --color-yellow: #eed49f;
-  --color-red: #ed8796;
+  --t-bg: #1e2030;
+  --t-card: #2a2e44;
+  --t-card-2: #363a4f;
+  --t-card-3: #494d64;
+  --t-fg: #cad3f5;
+  --t-fg-2: #b8c0e0;
+  --t-muted: #a5adcb;
+  --t-accent: #c6a0f6;
+  --t-on-accent: #1e2030;
+  --t-accent-text: #c6a0f6;
+  --t-info: #8aadf4;
+  --t-info-text: #8aadf4;
+  --t-success: #a6da95;
+  --t-success-text: #a6da95;
+  --t-warning: #eed49f;
+  --t-warning-text: #eed49f;
+  --t-danger: #ed8796;
+  --t-danger-text: #ed8796;
+  --t-secondary: #c6a0f6;
+  --t-secondary-text: #c6a0f6;
   --mod-cpe: #8aadf4;
   --mod-mul: #8bd5ca;
   --mod-mat: #eed49f;
@@ -330,20 +465,26 @@
 }
 
 :root[data-theme="monokai"] {
-  color-scheme: dark;
-  --color-bg: #2d2a2e;
-  --color-bg-deep: #221f22;
-  --color-card: #363337;
-  --color-line: #403e41;
-  --color-line-strong: #5b595c;
-  --color-fg: #fcfcfa;
-  --color-muted: #c1c0c0;
-  --color-faint: #9e9d9e;
-  --color-accent: #ab9df2;
-  --color-blue: #78dce8;
-  --color-green: #a9dc76;
-  --color-yellow: #ffd866;
-  --color-red: #ff6c90;
+  --t-bg: #221f22;
+  --t-card: #363337;
+  --t-card-2: #403e41;
+  --t-card-3: #5b595c;
+  --t-fg: #fcfcfa;
+  --t-fg-2: #c1c0c0;
+  --t-muted: #9e9d9e;
+  --t-accent: #ab9df2;
+  --t-on-accent: #221f22;
+  --t-accent-text: #ab9df2;
+  --t-info: #78dce8;
+  --t-info-text: #78dce8;
+  --t-success: #a9dc76;
+  --t-success-text: #a9dc76;
+  --t-warning: #ffd866;
+  --t-warning-text: #ffd866;
+  --t-danger: #ff6c90;
+  --t-danger-text: #ff6c90;
+  --t-secondary: #ab9df2;
+  --t-secondary-text: #ab9df2;
   --mod-cpe: #78dce8;
   --mod-mul: #5ad4e6;
   --mod-mat: #ffd866;
@@ -356,6 +497,89 @@
   --mod-x: #ab9df2;
 }
 
+/* ───────────── Themes: HeroUI variables ───────────── */
+
+:root {
+  color-scheme: dark;
+
+  --background: var(--t-bg);
+  --foreground: var(--t-fg);
+  --fg-2: var(--t-fg-2);
+  --muted: var(--t-muted);
+
+  --surface: var(--t-card);
+  --surface-foreground: var(--t-fg);
+  --surface-secondary: var(--t-card-2);
+  --surface-secondary-foreground: var(--t-fg);
+  --surface-tertiary: var(--t-card-3);
+  --surface-tertiary-foreground: var(--t-fg);
+  --overlay: var(--t-card);
+  --overlay-foreground: var(--t-fg);
+
+  --default: var(--t-card-2);
+  --default-foreground: var(--t-fg);
+  --segment: var(--t-card-3);
+  --segment-foreground: var(--t-fg);
+
+  --field-background: var(--t-card-2);
+  --field-foreground: var(--t-fg);
+  --field-placeholder: var(--t-muted);
+  --field-border: transparent;
+  --field-radius: 14px;
+  --radius: 0.75rem;
+
+  --border: var(--t-card-3);
+  --separator: color-mix(in srgb, var(--t-fg) 9%, transparent);
+  --focus: var(--t-accent);
+  --link: var(--t-accent-text);
+
+  --accent: var(--t-accent);
+  --accent-foreground: var(--t-on-accent);
+  --accent-soft: color-mix(in srgb, var(--t-accent) 20%, transparent);
+  --accent-soft-hover: color-mix(in srgb, var(--t-accent) 28%, transparent);
+  --accent-soft-foreground: var(--t-accent-text);
+  --accent-shadow: color-mix(in srgb, var(--t-accent) 35%, transparent);
+
+  --info: var(--t-info);
+  --info-soft: color-mix(in srgb, var(--t-info) 22%, transparent);
+  --info-soft-foreground: var(--t-info-text);
+
+  --success: var(--t-success);
+  --success-foreground: var(--t-bg);
+  --success-soft: color-mix(in srgb, var(--t-success) 18%, transparent);
+  --success-soft-hover: color-mix(in srgb, var(--t-success) 26%, transparent);
+  --success-soft-foreground: var(--t-success-text);
+
+  --warning: var(--t-warning);
+  --warning-foreground: var(--t-bg);
+  --warning-soft: color-mix(in srgb, var(--t-warning) 20%, transparent);
+  --warning-soft-hover: color-mix(in srgb, var(--t-warning) 28%, transparent);
+  --warning-soft-foreground: var(--t-warning-text);
+
+  --danger: var(--t-danger);
+  --danger-foreground: #ffffff;
+  --danger-soft: color-mix(in srgb, var(--t-danger) 20%, transparent);
+  --danger-soft-hover: color-mix(in srgb, var(--t-danger) 28%, transparent);
+  --danger-soft-foreground: var(--t-danger-text);
+
+  --secondary: var(--t-secondary);
+  --secondary-soft: color-mix(in srgb, var(--t-secondary) 18%, transparent);
+  --secondary-soft-foreground: var(--t-secondary-text);
+
+  --default-soft: var(--t-card-2);
+  --default-soft-foreground: var(--t-fg-2);
+
+  --backdrop: rgb(0 0 0 / 0.6);
+  --surface-shadow: 0 0 0 0 transparent inset;
+  --overlay-shadow: 0 0 0 1px var(--t-card-3), 0 24px 48px rgb(0 0 0 / 0.5);
+  --field-shadow: 0 0 0 0 transparent inset;
+
+  --scrollbar-thumb: color-mix(in srgb, var(--t-fg) 18%, transparent);
+  --scrollbar-track: transparent;
+}
+
+/* ───────────── Page ───────────── */
+
 html,
 body,
 #root {
@@ -364,12 +588,17 @@ body,
 
 /* Opaque by default (Windows, macOS, and Linux with transparency off). */
 body {
-  background: var(--color-bg);
-  color: var(--color-fg);
+  background: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Hours, scores and counters: digits of the same width. */
+.tnum {
   font-variant-numeric: tabular-nums;
 }
 
@@ -379,17 +608,141 @@ html[data-transparent="true"] body {
   background: transparent;
 }
 html[data-transparent="true"] body {
-  background: color-mix(in srgb, var(--color-bg) 90%, transparent);
+  background: color-mix(in srgb, var(--background) 90%, transparent);
 }
 
-/* Reminder popup window: only the island or card is drawn, the rest of the window is see-through. */
+/* Popup window: only the island or card is drawn, the rest of the window is see-through. */
 html[data-popup="true"],
 html[data-popup="true"] body {
   background: transparent;
   overflow: hidden;
 }
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* ───────────── HeroUI components, sized like the mockup ───────────── */
+
+@layer components {
+  /* Buttons: 44 px, radius 14 px, the primary one glows in its colour. */
+  .button {
+    @apply h-11 rounded-[14px] px-4 text-sm font-semibold md:h-11;
+  }
+  .button--sm {
+    @apply h-9 rounded-[12px] px-3 text-[13px] md:h-9;
+  }
+  .button--icon-only {
+    @apply w-11 px-0 md:w-11;
+  }
+  .button--icon-only.button--sm {
+    @apply w-9 md:w-9;
+  }
+  .button--primary {
+    box-shadow: 0 8px 24px var(--accent-shadow);
+  }
+  .button--primary:disabled,
+  .button--primary[aria-disabled="true"] {
+    box-shadow: none;
+  }
+  /* Flat accent ("secondary"): tinted background, lighter text. */
+  .button--secondary {
+    --button-bg: var(--accent-soft);
+    --button-bg-hover: var(--accent-soft-hover);
+    --button-bg-pressed: var(--accent-soft-hover);
+    --button-fg: var(--accent-soft-foreground);
+  }
+  .button--tertiary {
+    --button-fg: var(--foreground);
+    --button-bg-hover: var(--surface-tertiary);
+    --button-bg-pressed: var(--surface-tertiary);
+  }
+  .button--outline {
+    @apply border-2 border-border;
+    --button-fg: var(--foreground);
+  }
+  .button--ghost {
+    --button-fg: var(--fg-2);
+  }
+
+  /* Segmented tabs: a dark track, the chosen tab raised. */
+  .tabs__list-container {
+    @apply rounded-[14px] bg-surface;
+  }
+  .tabs__list {
+    @apply gap-1 p-1;
+  }
+  .tabs__tab {
+    @apply h-9 rounded-[10px] px-3.5 text-sm font-medium whitespace-nowrap text-muted;
+  }
+  .tabs__tab[data-selected="true"] {
+    @apply font-semibold text-foreground;
+  }
+  .tabs__indicator {
+    @apply rounded-[10px] bg-surface-tertiary;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  }
+
+  /* Chips: pills. */
+  .chip {
+    @apply h-6 gap-1 rounded-full px-2.5 py-0 text-xs font-semibold whitespace-nowrap;
+  }
+
+  /* Fields: 44 px, radius 14 px. */
+  .input,
+  .select__trigger {
+    @apply min-h-11 rounded-[14px] text-sm;
+  }
+  .input {
+    @apply h-11;
+  }
+  .select__trigger {
+    @apply items-center py-0;
+  }
+  .select__popover,
+  .popover {
+    @apply rounded-[14px];
+  }
+  .list-box-item {
+    @apply rounded-[10px];
+  }
+
+  .kbd {
+    @apply h-5 rounded-md bg-surface-tertiary px-1.5 text-[11px] font-semibold text-fg-2;
+  }
+
+  /* Progress bars: 8 px, rounded ends. */
+  .progress-bar .progress-bar__track {
+    @apply h-2 rounded-full bg-surface-secondary;
+  }
+  .progress-bar .progress-bar__fill {
+    @apply rounded-full;
+  }
+  .progress-bar--info {
+    --progress-bar-fill: var(--info);
+  }
+}
+
+/* ───────────── Animations ───────────── */
+
 @keyframes popup-in {
-  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
 }
 .popup-in {
   animation: popup-in 180ms ease-out;
@@ -397,63 +750,48 @@ html[data-popup="true"] body {
 /* Teams popups: the island widens from the top, the card slides in from the right edge,
    and the pill's avatar pings a few times. */
 @keyframes popup-island {
-  from { opacity: 0; transform: translateY(-10px) scaleX(0.82) scaleY(0.7); }
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scaleX(0.82) scaleY(0.7);
+  }
 }
 .popup-island {
   animation: popup-island 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
   transform-origin: top center;
 }
 @keyframes popup-slide {
-  from { opacity: 0; transform: translateX(28px); }
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
 }
 .popup-slide {
   animation: popup-slide 220ms ease-out;
 }
 @keyframes popup-ping {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent); }
-  to { box-shadow: 0 0 0 8px transparent; }
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
 }
 .popup-ping {
   animation: popup-ping 1.6s ease-out 3;
 }
-@media (prefers-reduced-motion: reduce) {
-  .popup-in, .popup-island, .popup-slide, .popup-ping {
-    animation: none;
-  }
-}
 @keyframes popup-countdown {
-  from { width: 100%; }
-  to { width: 0%; }
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
 }
 .popup-countdown {
   animation: popup-countdown linear forwards;
 }
 
-/* The one glow of the app: the main action. */
-.btn-primary {
-  box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 28%, transparent);
-}
-
-input::placeholder {
-  color: var(--color-faint);
-}
-
-/* In the base layer so utilities like outline-none can override it (dialog containers). */
-@layer base {
-  :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    border-radius: 6px;
-  }
-}
-
-/* Proposals in the week grid: a dashed outline drawn in the module colour. */
-.ev-proposal {
-  background: transparent;
-  border: 1px dashed var(--ev-color);
-}
-
-/* Panels slide in from the right when opened. */
+/* Panels slide in from the right, dialogs drop in. */
 @keyframes panel-in {
   from {
     transform: translateX(24px);
@@ -461,177 +799,82 @@ input::placeholder {
   }
 }
 .panel-in {
-  animation: panel-in 160ms ease-out;
+  animation: panel-in 180ms ease-out;
+}
+@keyframes dialog-in {
+  from {
+    transform: translateY(-8px) scale(0.98);
+    opacity: 0;
+  }
+}
+.dialog-in {
+  animation: dialog-in 160ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel-in {
+  .popup-in,
+  .popup-island,
+  .popup-slide,
+  .popup-ping,
+  .panel-in,
+  .dialog-in {
     animation: none;
   }
 }
 
-/* Thin, quiet scrollbars. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-line-strong) transparent;
+/* ───────────── Week grid ───────────── */
+
+/* Hour lines every hour (the row height is --hour). */
+.week-col {
+  background-color: color-mix(in srgb, var(--foreground) 2%, transparent);
+  background-image: linear-gradient(to bottom, var(--separator) 1px, transparent 1px);
+  background-size: 100% var(--hour);
+}
+.week-col.is-today {
+  background-color: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
-/* ───────────── Week and month grids (SVAR React Calendar) in the app's theme ───────────── */
-
-.ep-cal .wx-willow-theme {
-  --wx-font-family: var(--font-sans);
-  --wx-font-size: 13px;
-  --wx-font-size-sm: 12px;
-  --wx-font-size-hd: 13px;
-  --wx-background: var(--color-card);
-  --wx-background-alt: var(--color-bg);
-  --wx-background-hover: color-mix(in srgb, var(--color-line) 55%, transparent);
-  --wx-border: 1px solid var(--color-line);
-  --wx-border-color: var(--color-line);
-  --wx-calendar-grid-color: var(--color-line);
-  --wx-calendar-weekend-background: color-mix(in srgb, var(--color-bg) 55%, var(--color-card));
-  --wx-color-font: var(--color-fg);
-  --wx-color-font-alt: var(--color-faint);
-  --wx-color-primary: var(--color-accent);
-  --wx-color-primary-selected: color-mix(in srgb, var(--color-accent) 7%, transparent);
-  --wx-color-primary-font: var(--color-card);
-  --wx-color-secondary-hover: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  --wx-color-link: var(--color-accent);
-  --wx-color-danger: var(--color-red);
-  --wx-border-radius: 6px;
-  --wx-calendar-y-scale-width: 52px;
-  --wx-shadow-light: 0 1px 2px rgb(0 0 0 / 0.08);
-  height: 100%;
-  color: var(--color-fg);
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.ep-cal .wx-now-line {
-  background: var(--color-red);
-}
-.ep-cal .wx-now-dot {
-  background: var(--color-red);
-}
-
-/* SVAR paints every event in the primary colour: ours draw their own module colour. */
-.ep-cal .wx-box-event.ep-ev,
-.ep-cal .wx-bar-event.ep-ev {
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--color-fg);
-}
-
-.ep-ev-body {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 3px 6px 3px 8px;
-  overflow: hidden;
-  text-align: left;
-  color: var(--color-fg);
-  border-left: 3px solid var(--ev-color);
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+/* An activity block: tinted in its kind's colour; proposals are dashed. */
+.ev {
+  --ev-tint: 22%;
+  background: color-mix(in srgb, var(--ev) var(--ev-tint), var(--surface));
   container-type: size;
-  transition: box-shadow 0.15s;
 }
-.ep-ev-body:hover {
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.16);
+.ev.is-proposal {
+  --ev-tint: 14%;
+  border: 1.5px dashed color-mix(in srgb, var(--ev) 75%, transparent);
 }
-.ep-ev-body.is-proposal {
-  border: 1px dashed var(--ev-color);
-  border-left: 3px solid var(--ev-color);
+.ev.is-other {
+  --ev-tint: 0%;
+  background: var(--surface-secondary);
 }
-.ep-ev-body.is-inactive {
-  opacity: 0.6;
+.ev.has-people:not(.is-proposal) {
+  box-shadow: inset 0 0 0 1.5px var(--ev-text);
 }
-/* Followed people: an accent outline, except on proposals, which keep their dashed border. */
-.ep-ev-body.has-people:not(.is-proposal) {
-  outline: 1px solid var(--color-accent);
-  outline-offset: -1px;
+.ev:hover {
+  filter: brightness(1.18);
 }
-.ep-cal .ep-today {
-  background-color: color-mix(in srgb, var(--color-accent) 5%, transparent);
+.ev-time {
+  color: var(--ev-text);
 }
-.ep-ev-title {
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ep-ev-time {
-  overflow: hidden;
-  font-size: 11px;
-  color: var(--color-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ep-ev-people {
-  position: absolute;
-  right: 6px;
-  bottom: 3px;
-  left: 8px;
+.ev-people {
   display: none;
-}
-.ep-ev-faces {
-  position: absolute;
-  right: 4px;
-  bottom: 3px;
 }
 /* Tall blocks write the first names, short ones keep the faces, tiny ones drop the time. */
-@container (min-height: 64px) {
-  .ep-ev-people {
-    display: inline-flex;
+@container (min-height: 76px) {
+  .ev-people {
+    display: flex;
   }
-  .ep-ev-faces {
+  .ev-faces {
     display: none;
   }
 }
-@container (max-height: 38px) {
-  .ep-ev-time {
+@container (max-height: 62px) {
+  .ev-sub {
     display: none;
   }
-  .ep-ev-faces {
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
+}
+@container (max-height: 40px) {
+  .ev-time {
+    display: none;
   }
-}
-
-/* Month view (and multi-day bars): one line per activity, time first. */
-.ep-ev-body[data-mode="grid"],
-.ep-ev-body[data-mode="bars"] {
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
-  padding: 0 6px;
-  box-shadow: none;
-}
-.ep-ev-body[data-mode="grid"] .ep-ev-time,
-.ep-ev-body[data-mode="bars"] .ep-ev-time {
-  display: block;
-  flex-shrink: 0;
-}
-.ep-ev-body[data-mode="grid"] .ep-ev-people,
-.ep-ev-body[data-mode="bars"] .ep-ev-people {
-  display: none;
-}
-.ep-ev-body[data-mode="grid"] .ep-ev-faces,
-.ep-ev-body[data-mode="bars"] .ep-ev-faces {
-  position: static;
-  margin-left: auto;
-  transform: none;
-  order: -1;
-}
-/* In the month, the day number opens that week. */
-.ep-cal .wx-day-number {
-  cursor: pointer;
 }

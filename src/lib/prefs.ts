@@ -4,6 +4,7 @@
 import { createContext, useContext } from "react";
 
 export type ThemeId =
+  | "heroui"
   | "night"
   | "mocha"
   | "macchiato"
@@ -47,12 +48,14 @@ export interface Prefs {
   teamsPopupStyle: PopupStyle;
   hourStart: number;
   hourEnd: number;
+  /** Look the prefs were saved with: 2 = the HeroUI redesign (see loadPrefs). */
+  look: number;
 }
 
 export const isLinux = /linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent);
 
 export const DEFAULT_PREFS: Prefs = {
-  theme: "night",
+  theme: "heroui",
   transparency: isLinux,
   startPage: "inbox",
   refreshMinutes: 5,
@@ -66,10 +69,12 @@ export const DEFAULT_PREFS: Prefs = {
   teamsPopupStyle: "none",
   hourStart: 8,
   hourEnd: 19,
+  look: 2,
 };
 
 /** Dark themes only. `hint` is the line shown under the name in the settings. */
 export const THEMES: { id: ThemeId; label: string; hint: string; swatch: string[] }[] = [
+  { id: "heroui", label: "HeroUI", hint: "Noir profond, accent bleu", swatch: ["#000000", "#ecedee", "#006fee"] },
   { id: "night", label: "Tokyo Night", hint: "Bleu nuit et violet", swatch: ["#101018", "#c0caf5", "#bb9af7"] },
   { id: "mocha", label: "Catppuccin Mocha", hint: "Pastels doux", swatch: ["#1e1e2e", "#cdd6f4", "#cba6f7"] },
   { id: "macchiato", label: "Catppuccin Macchiato", hint: "Pastels, fond moins noir", swatch: ["#24273a", "#cad3f5", "#c6a0f6"] },
@@ -97,8 +102,12 @@ export function loadPrefs(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULT_PREFS;
-    const saved = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
-    return { ...saved, theme: knownTheme(saved.theme) };
+    const parsed = JSON.parse(raw);
+    const saved = { ...DEFAULT_PREFS, ...parsed };
+    // Prefs from before the redesign on the old default theme move to the new default once;
+    // a theme picked on purpose stays.
+    if (!(parsed.look >= 2) && saved.theme === "night") saved.theme = DEFAULT_PREFS.theme;
+    return { ...saved, theme: knownTheme(saved.theme), look: DEFAULT_PREFS.look };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -112,11 +121,11 @@ export function savePrefs(p: Prefs) {
   }
 }
 
-/** Applies theme + transparency to <html>. */
+/** Applies theme + transparency to <html> (HeroUI's dark mode is the `dark` class). */
 export function applyTheme(p: Prefs) {
   const root = document.documentElement;
-  if (p.theme === "night") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", p.theme);
+  root.classList.add("dark");
+  root.setAttribute("data-theme", p.theme);
   root.setAttribute("data-transparent", String(isLinux && p.transparency));
 }
 

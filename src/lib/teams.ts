@@ -22,10 +22,10 @@ const BANNER_HUES: Record<string, string> = {
   blue: "#0078d4", purple: "#5c2e91", pink: "#e3008c", gray: "#5c6269", mulberry: "#a4262c",
 };
 export function bannerColorOf(theme: string | null): string {
-  if (!theme) return "var(--color-accent)";
+  if (!theme) return "var(--accent)";
   const dark = theme.toLowerCase().startsWith("dark");
   const key = Object.keys(BANNER_HUES).find((k) => theme.toLowerCase().includes(k));
-  if (!key) return "var(--color-accent)";
+  if (!key) return "var(--accent)";
   return dark ? `color-mix(in srgb, ${BANNER_HUES[key]} 80%, black)` : BANNER_HUES[key];
 }
 

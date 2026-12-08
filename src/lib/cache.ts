@@ -154,6 +154,18 @@ export function useCached<T>(key: string, version: number, load: () => Promise<T
   };
 }
 
+/** The last known value of `key`, kept up to date, without loading anything (sidebar counters). */
+export function usePeek<T>(key: string): T | undefined {
+  const entry = useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => entries.get(key),
+  );
+  return entry?.value as T | undefined;
+}
+
 /** Test helper: the whole entry (value, date, error). */
 export const peekEntry = (key: string) => {
   const e = entries.get(key);
