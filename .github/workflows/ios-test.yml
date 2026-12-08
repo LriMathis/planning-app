@@ -1,0 +1,61 @@
+name: iOS test
+
+# Test build only: an unsigned .ipa as a run artifact (SideStore re-signs it). No release.
+
+on:
+  push:
+    branches: [ios-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-test
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+      - run: npm ci
+
+      - name: Init the Xcode project
+        run: npx tauri ios init --ci
+
+      - name: Build (unsigned)
+        run: npx tauri ios build --ci --no-sign --target aarch64
+
+      - name: Package the IPA
+        run: |
+          app=$(find src-tauri/gen/apple/build -path '*.xcarchive/Products/Applications/*.app' -type d -prune | head -1)
+          echo "App: $app"
+          test -n "$app"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry Epiplan-unsigned.ipa Payload)
+          unzip -l out/Epiplan-unsigned.ipa | head -20
+          bin="out/Payload/$(basename "$app")/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          file "$bin"
+          lipo -info "$bin"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epiplan-ios-unsigned
+          path: out/Epiplan-unsigned.ipa
+          if-no-files-found: error

@@ -310,7 +310,7 @@ pub fn auth_status() -> AuthStatus {
 }
 
 /// Android: the sign-in WebView of `LoginPlugin.kt` (in the app's own Android project).
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 mod mobile {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
@@ -398,5 +398,23 @@ mod mobile {
     }
 }
 
-#[cfg(mobile)]
+/// iOS: no native sign-in yet, the app opens without it.
+#[cfg(target_os = "ios")]
+mod mobile {
+    use std::time::Duration;
+
+    use tauri::AppHandle;
+
+    const UNAVAILABLE: &str = "Connexion pas encore disponible sur iPhone.";
+
+    pub fn sign_in(_app: &AppHandle, _visible: bool, _timeout: Duration) -> Result<(), String> {
+        Err(UNAVAILABLE.into())
+    }
+
+    pub fn forget(_app: &AppHandle) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "android")]
 pub use mobile::init;
