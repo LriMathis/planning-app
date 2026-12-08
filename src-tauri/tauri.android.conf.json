@@ -1,0 +1,12 @@
+{
+  "identifier": "io.github.luckythecookie.epiplan",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Epiplan",
+        "visible": true
+      }
+    ]
+  }
+}

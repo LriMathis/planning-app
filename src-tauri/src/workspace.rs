@@ -12,8 +12,16 @@ use crate::run;
 
 static BUSY: Mutex<()> = Mutex::new(());
 
+/// The local projects folder. None on Android: no git, no folders to clone into or archive.
+fn root_of(cfg: &WorkspaceConfig) -> Option<std::path::PathBuf> {
+    if cfg!(mobile) {
+        return None;
+    }
+    workspace::root_of(cfg)
+}
+
 fn root(cfg: &WorkspaceConfig) -> Result<std::path::PathBuf, String> {
-    workspace::root_of(cfg).ok_or_else(|| "No projects folder".to_string())
+    root_of(cfg).ok_or_else(|| "No projects folder".to_string())
 }
 
 #[tauri::command]
@@ -23,13 +31,16 @@ pub fn workspace_config() -> WorkspaceConfig {
 
 #[tauri::command]
 pub fn set_workspace_config(config: WorkspaceConfig) -> Result<WorkspaceConfig, String> {
+    if cfg!(mobile) {
+        return Err("No projects folder on Android".into());
+    }
     workspace::save_config(&config)
 }
 
 #[tauri::command]
 pub async fn workspace_overview(app: AppHandle) -> Result<Overview, String> {
     let cfg = workspace::load_config();
-    run(app, move |c| workspace::overview(c, &cfg, workspace::root_of(&cfg).as_deref())).await
+    run(app, move |c| workspace::overview(c, &cfg, root_of(&cfg).as_deref())).await
 }
 
 /// At each refresh: archives the projects whose defense is over (if set so and safe). Skipped
@@ -40,7 +51,7 @@ pub async fn workspace_overview(app: AppHandle) -> Result<Overview, String> {
 pub async fn check_archives(app: AppHandle, force: Option<bool>) -> Result<Vec<ArchiveEvent>, String> {
     let force = force.unwrap_or(false);
     let cfg = workspace::load_config();
-    let Some(root) = workspace::root_of(&cfg) else { return Ok(vec![]) };
+    let Some(root) = root_of(&cfg) else { return Ok(vec![]) };
     run(app, move |c| {
         let _busy = if force {
             BUSY.lock().unwrap_or_else(|p| p.into_inner())
@@ -79,7 +90,7 @@ pub async fn clone_project(app: AppHandle, id: i64, folder: String, https: bool)
 #[tauri::command]
 pub async fn project_git(app: AppHandle, id: i64) -> Result<Option<GitState>, String> {
     let cfg = workspace::load_config();
-    let Some(root) = workspace::root_of(&cfg) else { return Ok(None) };
+    let Some(root) = root_of(&cfg) else { return Ok(None) };
     run(app, move |c| workspace::project_git(c, &cfg, &root, id)).await
 }
 
@@ -87,7 +98,7 @@ pub async fn project_git(app: AppHandle, id: i64) -> Result<Option<GitState>, St
 /// here, and only a `https://github.com/<org>/<repo>` one.
 #[tauri::command]
 pub async fn open_repo(app: AppHandle, id: i64) -> Result<(), String> {
-    let url = run(app, move |c| {
+    let url = run(app.clone(), move |c| {
         let p = planning_core::projects::projects(c)?.into_iter().find(|p| p.id == id).ok_or_else(|| format!("Project {id} is not one of my projects this year"))?;
         let repo = p.repo.and_then(|r| workspace::parse_github(&r.web)).ok_or("No repository for this project")?;
         Ok(repo.web())
@@ -96,5 +107,5 @@ pub async fn open_repo(app: AppHandle, id: i64) -> Result<(), String> {
     if !url.starts_with("https://github.com/") {
         return Err("Adresse non autorisée.".into());
     }
-    crate::open_in_browser(&url)
+    crate::open_in_browser(&app, &url)
 }

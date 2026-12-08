@@ -6,11 +6,16 @@
 //! Hyprland places it with window rules matched on the title (see README), and on other Wayland
 //! desktops (GNOME on Ubuntu…) `prefer_x11` runs the app through XWayland so placement works.
 
+// Android shows no popup windows (`show` falls back to a notification): the window code sits unused there.
+#![cfg_attr(mobile, allow(dead_code))]
+
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
+use tauri::{PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 /// Each popup gets a new label (`reminder-1`, `reminder-2`…): a window being destroyed keeps
 /// its label a moment, and building the next one under the same label would fail.
@@ -182,6 +187,13 @@ pub fn preview_teams_from_args(app: &AppHandle, args: &[String]) {
     let _ = show(app, &app.state::<Current>(), sample);
 }
 
+/// Android has no floating windows: the caller falls back to a system notification.
+#[cfg(mobile)]
+fn show(_app: &AppHandle, _current: &Current, _popup: Popup) -> Result<(), String> {
+    Err("Popups are desktop only".into())
+}
+
+#[cfg(desktop)]
 fn show(app: &AppHandle, current: &Current, popup: Popup) -> Result<(), String> {
     // An activity reminder on screen stays: Teams messages then go to a system notification.
     let teams = matches!(popup.content, Content::Teams { .. });
@@ -314,13 +326,19 @@ pub fn fold_reminder(window: tauri::WebviewWindow, current: State<'_, Current>, 
     if !window.label().starts_with(LABEL_PREFIX) {
         return Ok(());
     }
-    let Some((w, h)) = crate::lock(&current.0).as_ref().map(size_of) else { return Ok(()) };
-    let height = if folded { ISLAND_FOLDED_HEIGHT } else { h };
-    // Its minimum and maximum are pinned to its size (see `show`): move them with it.
-    let size = tauri::LogicalSize::new(w, height);
-    window.set_min_size(Some(size)).map_err(|e| e.to_string())?;
-    window.set_max_size(Some(size)).map_err(|e| e.to_string())?;
-    window.set_size(size).map_err(|e| e.to_string())
+    #[cfg(desktop)]
+    {
+        let Some((w, h)) = crate::lock(&current.0).as_ref().map(size_of) else { return Ok(()) };
+        let height = if folded { ISLAND_FOLDED_HEIGHT } else { h };
+        // Its minimum and maximum are pinned to its size (see `show`): move them with it.
+        let size = tauri::LogicalSize::new(w, height);
+        window.set_min_size(Some(size)).map_err(|e| e.to_string())?;
+        window.set_max_size(Some(size)).map_err(|e| e.to_string())?;
+        window.set_size(size).map_err(|e| e.to_string())?;
+    }
+    #[cfg(mobile)]
+    let _ = (current, folded);
+    Ok(())
 }
 
 /// The pill (40 px) and the 4 px above it.

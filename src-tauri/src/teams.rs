@@ -84,7 +84,7 @@ pub async fn teams_posts(app: AppHandle) -> Result<Vec<Post>, String> {
 /// Opens a Microsoft page in the default browser: the sign-in page, or a post in Teams.
 /// Only these addresses: the webview never opens anything else.
 #[tauri::command]
-pub fn open_microsoft_url(url: String) -> Result<(), String> {
+pub fn open_microsoft_url(app: AppHandle, url: String) -> Result<(), String> {
     const ALLOWED: &[&str] = &[
         "https://teams.microsoft.com/",
         "https://microsoft.com/devicelogin",
@@ -95,5 +95,5 @@ pub fn open_microsoft_url(url: String) -> Result<(), String> {
     if !ALLOWED.iter().any(|p| url.starts_with(p)) {
         return Err("Adresse non autorisée.".into());
     }
-    crate::open_in_browser(&url)
+    crate::open_in_browser(&app, &url)
 }

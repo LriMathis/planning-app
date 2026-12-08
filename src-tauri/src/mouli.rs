@@ -42,6 +42,6 @@ pub async fn project_file(app: AppHandle, id: i64, path: String) -> Result<Proje
 /// webview can never make the app open an address of its choosing.
 #[tauri::command]
 pub async fn open_project_file(app: AppHandle, id: i64, path: String) -> Result<(), String> {
-    let url = run(app, move |c| projects::open_url(c, id, &path)).await?;
-    crate::open_in_browser(&url)
+    let url = run(app.clone(), move |c| projects::open_url(c, id, &path)).await?;
+    crate::open_in_browser(&app, &url)
 }

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use chrono::{DateTime, Duration, FixedOffset, NaiveDate, TimeZone, Utc};
 use chrono_tz::Europe::Paris;
@@ -18,6 +18,19 @@ use crate::parallel::both;
 
 const WINDOW_DAYS: i64 = 44; // API limit is 45
 static WRITES_DONE: AtomicU32 = AtomicU32::new(0);
+
+/// Turned on by an app that enables registrations by itself (Android has no launch environment).
+static WRITES_ON: AtomicBool = AtomicBool::new(false);
+
+/// Same as launching with `EPIPLAN_ENABLE_WRITES=1`: the budget and the audit log still apply.
+pub fn enable_writes() {
+    WRITES_ON.store(true, Ordering::SeqCst);
+}
+
+/// The kill switch: `EPIPLAN_ENABLE_WRITES=1`, or `enable_writes` called by the app.
+pub fn writes_enabled() -> bool {
+    WRITES_ON.load(Ordering::SeqCst) || std::env::var("EPIPLAN_ENABLE_WRITES").ok().as_deref() == Some("1")
+}
 
 // ---------- time helpers ----------
 
@@ -482,7 +495,7 @@ pub(crate) struct Gate<'a> {
 impl Gate<'static> {
     fn from_env() -> Self {
         Gate {
-            enabled: std::env::var("EPIPLAN_ENABLE_WRITES").ok().as_deref() == Some("1"),
+            enabled: writes_enabled(),
             max: std::env::var("EPIPLAN_MAX_WRITES")
                 .ok()
                 .and_then(|v| v.parse().ok())

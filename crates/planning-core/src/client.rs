@@ -24,7 +24,19 @@ const BASE: &str = "https://my.epitech.eu/api";
 /// same `/events` window within a few seconds of each other; a write or a manual refresh clears it.
 const CACHE_TTL: Duration = Duration::from_secs(30);
 
+/// Set once at startup where there is no `~/.config` (Android: the app's own data folder).
+static CONFIG_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Puts every file of `config_dir` in `dir` instead. Only the first call counts.
+pub fn set_config_dir(dir: PathBuf) {
+    let _ = CONFIG_DIR.set(dir);
+}
+
+/// `~/.config/epiplan`, shared with the Python tools, unless `set_config_dir` chose another folder.
 pub fn config_dir() -> PathBuf {
+    if let Some(dir) = CONFIG_DIR.get() {
+        return dir.clone();
+    }
     dirs::home_dir()
         .expect("no home directory")
         .join(".config")
