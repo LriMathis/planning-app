@@ -92,6 +92,12 @@ fn found(title: &str, words: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The title holds one of the "always" keywords (kick-off, bootstrap…): such activities are
+/// proposed even when they overlap a registration, since they often overlap each other.
+pub fn always_wanted(title: &str, s: &Settings) -> bool {
+    !found(title, &s.always).is_empty()
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Classification {
@@ -119,7 +125,7 @@ pub fn classify(title: &str, start: DateTime<FixedOffset>, s: &Settings) -> Clas
         return hidden("Hors plage horaire");
     }
     let people = found(title, &s.people);
-    let recommended = !found(title, &s.always).is_empty() || !people.is_empty();
+    let recommended = always_wanted(title, s) || !people.is_empty();
     Classification {
         hidden: false,
         reason: String::new(),
@@ -179,7 +185,10 @@ pub fn render_rules_md(s: &Settings) -> String {
         s.max_optional_per_day
     ));
     if s.avoid_overlaps {
-        lines.push("- Ne jamais chevaucher une de mes activités déjà inscrites.".into());
+        lines.push(
+            "- Ne jamais chevaucher une de mes activités déjà inscrites, sauf pour les activités « Toujours proposer » par mot-clé."
+                .into(),
+        );
     }
     lines.push("".into());
     lines.push("## Modules".into());

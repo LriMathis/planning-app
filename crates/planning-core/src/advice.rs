@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::client::Client;
 use crate::planning::{self, parse_any, EventView, ModuleView};
-use crate::rules::{classify, Settings};
+use crate::rules::{always_wanted, classify, Settings};
 
 const HORIZON_DAYS: i64 = 28;
 const MAX_PICKS: usize = 15;
@@ -115,7 +115,7 @@ pub fn advise(events: &[EventView], modules: &[ModuleView], s: &Settings, now: D
             skip("Module non inscrit");
             continue;
         }
-        if s.avoid_overlaps && !overlapping(ev, &mine).is_empty() {
+        if s.avoid_overlaps && !always_wanted(&ev.title, s) && !overlapping(ev, &mine).is_empty() {
             skip("Chevauche une inscription");
             continue;
         }
@@ -243,5 +243,19 @@ mod tests {
         assert_eq!(picks.iter().map(|p| p.ev.id).collect::<Vec<_>>(), vec![2]);
         // A module whose closing date is unreadable is left out of the module advice.
         assert!(module_advice(&events, &[ModuleView { registered: false, ..module() }], &Settings::default(), now).is_empty());
+    }
+
+    #[test]
+    fn always_keywords_are_proposed_despite_an_overlap() {
+        let s = Settings { always: vec!["kick-off".into(), "bootstrap".into()], ..Default::default() };
+        let titled = |e: EventView, title: &str| EventView { title: title.into(), ..e };
+        let events = vec![
+            titled(ev(1, "2026-11-10T10:00:00+01:00", "2026-11-10T12:00:00+01:00", true), "Bootstrap"),
+            titled(ev(2, "2026-11-10T11:00:00+01:00", "2026-11-10T12:00:00+01:00", false), "Kick-off Project"),
+            ev(3, "2026-11-10T11:00:00+01:00", "2026-11-10T13:00:00+01:00", false),
+        ];
+        let (picks, skipped) = advise(&events, &[module()], &s, Utc::now());
+        assert_eq!(picks.iter().map(|p| p.ev.id).collect::<Vec<_>>(), vec![2]);
+        assert!(skipped.iter().any(|k| k.reason == "Chevauche une inscription" && k.count == 1));
     }
 }
