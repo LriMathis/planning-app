@@ -57,6 +57,18 @@ struct Tokens {
 pub(crate) type FakeApi =
     Box<dyn Fn(&Method, &str, &[(&str, String)], Option<&Value>, Option<&str>) -> Result<Value, ApiError> + Send + Sync>;
 
+/// Signs in again and rewrites `tokens.json`; gets the reason the tokens were needed.
+pub type ReloginHook = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
+/// How to get fresh tokens once `/auth/refresh` no longer works (or there are none).
+enum Relogin {
+    /// The Python SSO script (`epilogin.py refresh`), which rewrites `tokens.json`.
+    Script(PathBuf),
+    /// A caller-provided login (the desktop app's own sign-in window), which also rewrites
+    /// `tokens.json`. Gets the reason the tokens were needed.
+    Hook(ReloginHook),
+}
+
 /// Locks even after a panic in another thread: the data behind it stays valid.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -68,7 +80,7 @@ pub struct Client {
     /// Held while the tokens are renewed: one renewal for many requests that got a 401 together.
     renewing: Mutex<()>,
     profile: Mutex<Option<Value>>,
-    sso_script: PathBuf,
+    relogin: Relogin,
     /// `tokens.json`, shared with the Python tools (a temporary file in tests).
     tokens_file: PathBuf,
     cache: Mutex<HashMap<String, (Instant, Value)>>,
@@ -79,6 +91,20 @@ pub struct Client {
 impl Client {
     /// Loads the tokens; if there are none, runs the SSO login once.
     pub fn new(sso_script: PathBuf) -> Result<Self, String> {
+        let client = Self::build(Relogin::Script(sso_script))?;
+        if !client.has_tokens() {
+            client.sso_login("no tokens")?;
+        }
+        Ok(client)
+    }
+
+    /// A client that signs in through `hook` instead of the Python script. Never fails for lack of
+    /// tokens: the first call that needs them runs the hook.
+    pub fn with_relogin(hook: ReloginHook) -> Result<Self, String> {
+        Self::build(Relogin::Hook(hook))
+    }
+
+    fn build(relogin: Relogin) -> Result<Self, String> {
         let http = Http::builder()
             .timeout(Duration::from_secs(20))
             .build()
@@ -88,18 +114,38 @@ impl Client {
             tokens: RwLock::default(),
             renewing: Mutex::new(()),
             profile: Mutex::new(None),
-            sso_script,
+            relogin,
             tokens_file: config_dir().join("tokens.json"),
             cache: Mutex::default(),
             #[cfg(test)]
             fake: None,
         };
         client.load();
-        let t = client.tokens();
-        if t.access_token.is_none() && t.refresh_token.is_none() {
-            client.sso_login("no tokens")?;
-        }
         Ok(client)
+    }
+
+    /// Whether there is anything to authenticate with (no network involved).
+    pub fn has_tokens(&self) -> bool {
+        self.load();
+        let t = self.tokens();
+        t.access_token.is_some() || t.refresh_token.is_some()
+    }
+
+    /// Forgets the tokens (in memory and in `tokens.json`), the profile and the cached reads.
+    pub fn sign_out(&self) -> Result<(), String> {
+        let _renewing = lock(&self.renewing);
+        self.set_tokens(Tokens::default());
+        *lock(&self.profile) = None;
+        self.clear_cache();
+        self.save()
+    }
+
+    /// Tokens were written by someone else (a sign-in): use them, and forget what the old
+    /// session cached.
+    pub fn reload(&self) {
+        self.load();
+        *lock(&self.profile) = None;
+        self.clear_cache();
     }
 
     /// A client that never touches the network nor `~/.config`: every call goes to `api`, and the
@@ -117,7 +163,7 @@ impl Client {
             }),
             renewing: Mutex::new(()),
             profile: Mutex::new(None),
-            sso_script: PathBuf::new(),
+            relogin: Relogin::Script(PathBuf::new()),
             tokens_file: std::env::temp_dir().join(format!("planning-test-tokens-{}-{n}.json", std::process::id())),
             cache: Mutex::default(),
             fake: Some(api),
@@ -199,7 +245,17 @@ impl Client {
         query: &[(&str, String)],
         body: Option<&Value>,
     ) -> Result<Value, ApiError> {
-        let sent = self.tokens().access_token;
+        let mut sent = self.tokens().access_token;
+        if sent.is_none() {
+            // Nothing to send: sign in first rather than collect a certain 401.
+            {
+                let _renewing = lock(&self.renewing);
+                if self.tokens().access_token.is_none() {
+                    self.refresh_tokens()?;
+                }
+            }
+            sent = self.tokens().access_token;
+        }
         match self.raw(method.clone(), path, query, body, sent.as_deref()) {
             Err(ApiError::Status(401, _)) => {
                 {
@@ -269,11 +325,19 @@ impl Client {
         }
     }
 
-    /// Refresh is dead: silent Microsoft SSO through epilogin.py, which rewrites tokens.json.
+    /// Refresh is dead: sign in again (the app's hook, or epilogin.py), which rewrites tokens.json.
     fn sso_login(&self, reason: &str) -> Result<(), String> {
-        let python = python_for(&self.sso_script);
+        let script = match &self.relogin {
+            Relogin::Hook(hook) => {
+                hook(reason)?;
+                self.load();
+                return Ok(());
+            }
+            Relogin::Script(script) => script,
+        };
+        let python = python_for(script);
         let out = Command::new(python)
-            .arg(&self.sso_script)
+            .arg(script)
             .arg("refresh")
             .output()
             .map_err(|e| format!("SSO fallback could not start: {e}"))?;
@@ -365,5 +429,50 @@ mod tests {
         let saved = fs::read_to_string(&c.tokens_file).unwrap();
         assert!(saved.contains("new-1"), "{saved}");
         assert!(c.tokens_file.starts_with(std::env::temp_dir()));
+    }
+
+    /// A client whose relogin is a hook that writes `tokens.json` like the sign-in window does.
+    fn with_hook(api: FakeApi, calls: Arc<AtomicU32>, tokens: Tokens) -> Client {
+        let mut c = Client::fake(api);
+        c.set_tokens(tokens);
+        let _ = fs::remove_file(&c.tokens_file);
+        let file = c.tokens_file.clone();
+        c.relogin = Relogin::Hook(Box::new(move |_reason| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            fs::write(&file, r#"{"access_token":"signed-in","refresh_token":"r2"}"#).map_err(|e| e.to_string())
+        }));
+        c
+    }
+
+    /// Answers only to the token written by the hook.
+    fn api_for_signed_in() -> FakeApi {
+        Box::new(|_method, path, _query, _body, token| match (path, token) {
+            ("/auth/refresh", _) => Err(ApiError::Status(401, "refresh token revoked".into())),
+            (_, Some("signed-in")) => Ok(json!({ "login": "me@epitech.eu" })),
+            _ => Err(ApiError::Status(401, "expired".into())),
+        })
+    }
+
+    #[test]
+    fn a_dead_refresh_token_signs_in_through_the_hook() {
+        let calls = Arc::new(AtomicU32::new(0));
+        let c = with_hook(
+            api_for_signed_in(),
+            calls.clone(),
+            Tokens { access_token: Some("old".into()), refresh_token: Some("dead".into()) },
+        );
+        assert_eq!(c.get("/auth/verify", &[]).unwrap()["login"], "me@epitech.eu");
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn without_tokens_the_first_call_signs_in_before_asking() {
+        let calls = Arc::new(AtomicU32::new(0));
+        let c = with_hook(api_for_signed_in(), calls.clone(), Tokens::default());
+        assert!(!c.has_tokens());
+        assert_eq!(c.get("/auth/verify", &[]).unwrap()["login"], "me@epitech.eu");
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        c.sign_out().unwrap();
+        assert!(!c.has_tokens());
     }
 }

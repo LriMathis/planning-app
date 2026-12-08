@@ -34,7 +34,7 @@ Linux, Windows et macOS.
 - Jetons dans `~/.config/epiplan/tokens.json`, lisibles par l'utilisateur seul (`0600` sous Unix).
 - Moulinette et projets en lecture seule côté my.epitech.eu : uniquement des requêtes GET, aucune commande ne lance de passage.
 - Dossiers des projets : `git` est lancé sans shell, avec une adresse GitHub vérifiée (`github.com/<org>/<dépôt>`, aucun argument commençant par `-`), `GIT_TERMINAL_PROMPT=0` et SSH en mode batch. Un dossier n'est déplacé que par un renommage à l'intérieur du dossier des projets (jamais copié ni supprimé, refusé si la destination existe ou si l'archive est sur un autre disque). Chaque clonage et archivage est noté dans `audit.jsonl`. Le dépôt du groupe n'est jamais enregistré par l'interface (son nom peut contenir le login de qui l'a créé). Seule la taille du groupe est gardée (jamais les logins des autres membres), les correcteurs n'apparaissent pas.
-- Réseau : `https://my.epitech.eu/api`, et seulement si Teams est connecté `login.microsoftonline.com` et `graph.microsoft.com` (depuis Rust, jamais depuis la page). Un PDF de sujet s'ouvre dans le navigateur du système par son lien signé temporaire (S3), relu par Rust auprès de my.epitech.eu et vérifié (https, signé) : la page ne peut pas faire ouvrir une autre adresse. Content Security Policy stricte (aucun script externe), prototypes JS figés, permissions Tauri minimales (`core:default`, `notification:default`).
+- Réseau : `https://my.epitech.eu/api` ; la fenêtre de connexion charge `my.epitech.eu` et la page de connexion Microsoft, isolées des commandes de l'app ; et seulement si Teams est connecté `login.microsoftonline.com` et `graph.microsoft.com` (depuis Rust, jamais depuis la page). Un PDF de sujet s'ouvre dans le navigateur du système par son lien signé temporaire (S3), relu par Rust auprès de my.epitech.eu et vérifié (https, signé) : la page ne peut pas faire ouvrir une autre adresse. Content Security Policy stricte (aucun script externe), prototypes JS figés, permissions Tauri minimales (`core:default`, `notification:default`).
 - Une seule instance à la fois : un second lancement remet la fenêtre existante au premier plan (sauf avec `--hidden`). Hors lancement depuis un terminal, seul « Quitter » dans la barre système arrête l'app.
 
 ## Installer sur Linux
@@ -94,9 +94,21 @@ hl.window_rule({match = {title = "^(Epiplan rappel centre)$" }, center = true})
 
 ### Connexion
 
-L'app lit les jetons de `~/.config/epiplan/tokens.json`, créés par `epiplan login`
-([outils Python epiplan](https://github.com/daniilsys/epiplan)). Pour renouveler la session toute seule,
-elle cherche le script de connexion dans `~/epiplan/epilogin.py` : installe les outils à cet endroit.
+Au premier lancement, l'app affiche « Se connecter à myEpitech » : une fenêtre my.epitech.eu s'ouvre,
+on s'y connecte avec son compte Office 365 Epitech (double authentification comprise) et elle se ferme
+d'elle-même. Les outils Python epiplan ne sont pas nécessaires.
+
+- Les jetons vont dans `~/.config/epiplan/tokens.json`, au même format que les
+  [outils Python epiplan](https://github.com/daniilsys/epiplan) : si eux aussi sont installés, ils partagent la session.
+- Le jeton est renouvelé par `/api/auth/refresh`. Quand ce n'est plus possible, l'app refait la connexion
+  dans une fenêtre cachée, avec la session Microsoft gardée par la fenêtre de connexion (dossier
+  `login-webview` des données de l'app). Si Microsoft redemande le mot de passe, l'écran de connexion
+  revient (et une notification si l'app tourne en arrière-plan).
+- La page my.epitech.eu de cette fenêtre n'a accès à aucune commande de l'app : les jetons sont lus par un
+  petit script dans `localStorage`, puis passés à Rust par une adresse fictive (`planning-app.invalid`)
+  que l'app intercepte et ne charge jamais.
+- Paramètres › Compte : « Se reconnecter » et « Se déconnecter » (efface les jetons et la session Microsoft
+  de la fenêtre).
 
 ## Teams
 
@@ -134,8 +146,8 @@ La remise en chargement dans un effet et la dépendance `version` (déclencheur 
 
 `~/.config/epiplan/` : `planning_app.json` et `rules.md` (règles), `refused.json` (activités ignorées),
 `workspace.json` (dossier des projets, dossier d'archive, archivage automatique),
-`tokens.json` et `session.json` (connexion), `audit.jsonl` (journal). Les préférences d'affichage
-sont dans le stockage local de la fenêtre. Connexion : `epiplan login`.
+`tokens.json` (connexion), `audit.jsonl` (journal). Les préférences d'affichage
+sont dans le stockage local de la fenêtre. Connexion : bouton « Se connecter à myEpitech », ou Paramètres › Compte.
 
 ## Licences tierces
 

@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod autostart;
+mod login;
 mod mouli;
 mod reminder;
 mod teams;
@@ -18,7 +19,7 @@ use std::time::{Duration, Instant};
 use chrono::NaiveDate;
 use planning_core::advice::Advice;
 use planning_core::attendees::{self, Person};
-use planning_core::client::{default_sso_script, Client};
+use planning_core::client::Client;
 use planning_core::parallel::{parallel, MAX_PARALLEL};
 use planning_core::planning::{self, parse_any, ActionResult, EventDetail, EventView, ModuleView};
 use planning_core::rules::{self, Classification, Settings};
@@ -31,7 +32,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
 /// Created at the first command (it may run the SSO login), then shared without holding the lock.
-type Shared = Mutex<Option<Arc<Client>>>;
+pub(crate) type Shared = Mutex<Option<Arc<Client>>>;
 
 /// Attendee lists by event, kept 10 minutes: the week view asks for many events at once.
 #[derive(Default)]
@@ -54,13 +55,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     })
 }
 
-fn with_client<T>(state: &State<'_, Shared>, f: impl FnOnce(&Client) -> Result<T, String>) -> Result<T, String> {
+fn with_client<T>(app: &AppHandle, state: &State<'_, Shared>, f: impl FnOnce(&Client) -> Result<T, String>) -> Result<T, String> {
     let client = {
         let mut guard = lock(state);
         match guard.as_ref() {
             Some(c) => c.clone(),
             None => {
-                let c = Arc::new(Client::new(default_sso_script())?);
+                let handle = app.clone();
+                let c = Arc::new(Client::with_relogin(Box::new(move |reason| login::silent(&handle, reason)))?);
                 *guard = Some(c.clone());
                 c
             }
@@ -77,7 +79,7 @@ where
 {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Shared>();
-        with_client(&state, f)
+        with_client(&app, &state, f)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -438,6 +440,7 @@ fn main() {
         )
         .plugin(tauri_plugin_notification::init())
         .manage(Shared::default())
+        .manage(login::LoginState::default())
         .manage(AttendeeCache::default())
         .manage(reminder::Current::default())
         .invoke_handler(tauri::generate_handler![
@@ -458,6 +461,9 @@ fn main() {
             person_week,
             promotion_week,
             clear_cache,
+            login::login,
+            login::logout,
+            login::auth_status,
             reminder::show_reminder,
             reminder::reminder_data,
             reminder::close_reminder,

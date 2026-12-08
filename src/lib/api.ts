@@ -133,6 +133,12 @@ export const api = {
   followedIn: (ids: number[]) => invoke<Record<string, string[]>>("followed_in", { ids }),
   /** Drops the backend's short read cache (before a refresh). */
   clearCache: () => invoke<void>("clear_cache"),
+  /** Opens the my.epitech.eu sign-in window; resolves once signed in (src-tauri/src/login.rs). */
+  login: () => invoke<void>("login"),
+  /** Forgets the tokens and the Microsoft session of the sign-in window. */
+  logout: () => invoke<void>("logout"),
+  /** Whether there are tokens at all (no network). */
+  authStatus: () => invoke<{ signedIn: boolean }>("auth_status"),
   showReminder: (reminder: Popup) => invoke<void>("show_reminder", { reminder }),
   reminderData: () => invoke<Popup | null>("reminder_data"),
   closeReminder: () => invoke<void>("close_reminder"),

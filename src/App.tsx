@@ -1,6 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EventDialog } from "./components/EventDialog";
+import { SignIn } from "./components/SignIn";
+import { notify as desktopNotify } from "./lib/notify";
 import { Palette, ShortcutsHelp, type Command } from "./components/Palette";
 import { BottomNav, NAV, Sidebar, type Page } from "./components/Sidebar";
 import { Toast } from "./components/ui";
@@ -66,6 +68,8 @@ export default function App() {
   const [overlay, setOverlay] = useState<"palette" | "help" | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
   const [boot, setBoot] = useState(0);
+  /** null until known; false shows the sign-in screen instead of the pages. */
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   const setPrefs = useCallback((patch: Partial<Prefs>) => {
     setPrefsState((p) => {
@@ -86,7 +90,13 @@ export default function App() {
       .then(setRules)
       .catch((e) => setBootError(String(e)));
     api.writesEnabled().then(setWrites).catch(() => setWrites(false));
-    api.profile().then(setProfile).catch(() => setProfile(null));
+    api
+      .authStatus()
+      .then((s) => {
+        setSignedIn(s.signedIn);
+        if (s.signedIn) api.profile().then(setProfile).catch(() => setProfile(null));
+      })
+      .catch(() => setSignedIn(null));
   }, [boot]);
 
   // A toast that leads somewhere (a new moulinette result) stays longer, to leave time to click it.
@@ -176,6 +186,27 @@ export default function App() {
     return () => void unlisten.then((stop) => stop?.());
   }, []);
 
+  // Sign-in done (button, Paramètres > Compte): reload the profile and every page.
+  useEffect(() => {
+    const unlisten = listen("signed-in", () => {
+      setSignedIn(true);
+      setBoot((b) => b + 1);
+      refresh();
+    }).catch(() => undefined);
+    return () => void unlisten.then((stop) => stop?.());
+  }, [refresh]);
+
+  // Session gone and the hidden renewal needs the user: the sign-in screen, and a notification
+  // when the app runs in the background (reminders only).
+  useEffect(() => {
+    const unlisten = listen("signed-out", () => {
+      setSignedIn(false);
+      setProfile(null);
+      if (!document.hasFocus()) desktopNotify("Session myEpitech expirée", "Ouvre Planning pour te reconnecter.");
+    }).catch(() => undefined);
+    return () => void unlisten.then((stop) => stop?.());
+  }, []);
+
   // "Actualiser" in the tray menu.
   useEffect(() => {
     const unlisten = listen("tray-refresh", refresh).catch(() => undefined);
@@ -233,6 +264,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [refresh, setPrefs, goWeek, openView, overlay],
   );
+
+  if (signedIn === false) return <SignIn />;
 
   if (!rules)
     return (
