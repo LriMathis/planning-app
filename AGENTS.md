@@ -25,7 +25,7 @@ Companion to the Python `epiplan` tools (same `~/.config/epiplan/` files and tok
 | Path | Role |
 |---|---|
 | `src-tauri/src/main.rs` | Thin `#[tauri::command]` wrappers (all listed in `invoke_handler`), tray icon, single instance, close-to-tray. `mod` files: `mouli.rs`, `teams.rs`, `workspace.rs`, `reminder.rs`, `autostart.rs`. No business logic. |
-| `crates/planning-core` | The engine, shared with the Python MCP server. Modules: `client` (HTTP + tokens.json, TTL cache), `planning` (advice, write gate), `settings`/`rules`, `files`, `projects`, `mouli`, `teams`, `workspace`, `attendees`, `parallel`, `advice`. |
+| `crates/planning-core` | The engine (Rust only; it shares the `~/.config/epiplan/` files with the Python MCP server, not code). Modules: `client` (HTTP + tokens.json, TTL cache), `planning` (advice, write gate), `settings`/`rules`, `files`, `projects`, `mouli`, `teams`, `workspace`, `attendees`, `parallel`, `advice`. |
 | `src/lib/*.ts` | UI logic without React rendering: `api.ts` (invoke wrapper), `cache.ts`, `watcher.ts` (notifications/reminders/archiving), `errors.ts`, `types.ts`, `format/period/layout/now/shortcuts/promotions/followed/prefs/teams/mouli/slots/twins/text/markdown/colors/notify`. |
 | `src/pages` | Inbox (Propositions), Week, Modules, Teams, Mouli, Projects, Rules, Settings — the 8 sidebar pages of `NAV` (`Sidebar.tsx`), routed by `App.tsx`. |
 | `src/components` | `PlanningCalendar` (SvarUI), `Palette` (Ctrl K), `Sidebar` (NAV), `ReminderPopup`/`TeamsPopup` (popup window), `EventDialog`, `ui.tsx`. |
@@ -42,7 +42,7 @@ wrapped in `frenchError`. TS types mirror the core's camelCase JSON (`src/lib/ty
   from creation, symlinks canonicalized). `settings.rs` never overwrites an invalid settings file.
 - **Write gate**: registrations are dry-run unless `EPIPLAN_ENABLE_WRITES=1`; budget `EPIPLAN_MAX_WRITES`
   (default 5/run); every write logged to `audit.jsonl`. Do not remove the gate.
-- **Attendee names are desktop-only**: never sent to the MCP server (privacy).
+- **Other students' names are desktop-only**: never sent to the MCP server or an agent, never written to disk (privacy).
 - **SvarUI locales** ship untyped JS; `src/svar-locales.d.ts` declares the `fr` exports.
 - **Lint**: oxlint ignores `dist`, `target`, `src-tauri`; ARIA roles on `<button>` (radio, switch) follow
   the W3C model and stay allowed; reload-in-effect and the `version` dependency are intentional.
@@ -55,5 +55,4 @@ wrapped in `frenchError`. TS types mirror the core's camelCase JSON (`src/lib/ty
 
 - Panics are intentionally not `panic=abort` so poisoned locks recover (`lock()` clears poison).
 - Popup window placement: X11/Windows/macOS place themselves; Wayland needs Hyprland rules or XWayland.
-- Nested `planning-app/` directory (untracked, 0.2.3) is a stale copy, not a second app.
 - Times are already Paris-local; `hm()` slices the ISO string, never `Date`.
