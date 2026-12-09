@@ -4,6 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+npm ci
 npx tauri build --no-bundle
 
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
