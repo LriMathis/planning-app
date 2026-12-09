@@ -1,6 +1,6 @@
 [package]
 name = "planning-app"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 
 # Desktop: the `planning-app` binary (main.rs). Android: the same code as a shared library.

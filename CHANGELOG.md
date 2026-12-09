@@ -1,8 +1,8 @@
 # Journal des versions
 
-## Prochaine version
+## 1.0.1 — 2026-12-09
 
-Android et iPhone rejoignent le repo principal (LriMathis/planning-app).
+Android et iPhone rejoignent le repo principal : une seule base de code, trois builds (Linux, Android, iPhone) dans chaque release.
 
 - **iPhone** : `.ipa` non signé, compilé par la CI macOS et attaché aux releases, à installer avec SideStore ou AltStore.
 - **Connexion sur iPhone** : même principe que sur Android, avec une WKWebView à part (plugin Swift `tauri-plugin-epilogin`), sans accès aux commandes de l'appli. Reconnexion silencieuse avec la session Microsoft gardée.
@@ -10,7 +10,7 @@ Android et iPhone rejoignent le repo principal (LriMathis/planning-app).
 
 ## Android 1.0.0 — 2026-12-08
 
-Première version Android (repo LuckyTheCookie/epiplan-android), à partir d'Epiplan 1.0.0.
+Première version Android, à partir d'Epiplan 1.0.0 (publiée à l'époque dans un repo à part).
 
 - **Même appli sur téléphone** : même interface HeroUI, mêmes pages, même moteur Rust, compilés avec la cible Android de Tauri 2. APK arm64 et universel dans les releases GitHub.
 - **Connexion** : my.epitech.eu s'ouvre en plein écran dans une WebView Android à part, sans accès aux commandes de l'appli, avec le même script que sur ordinateur. Reconnexion silencieuse avec la session Microsoft gardée.
