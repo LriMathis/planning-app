@@ -2,7 +2,7 @@
 
 ## Prochaine version
 
-Le repo devient LuckyTheCookie/epiplan-mobile : Android et iPhone.
+Android et iPhone rejoignent le repo principal (LriMathis/planning-app).
 
 - **iPhone** : `.ipa` non signé, compilé par la CI macOS et attaché aux releases, à installer avec SideStore ou AltStore.
 - **Connexion sur iPhone** : même principe que sur Android, avec une WKWebView à part (plugin Swift `tauri-plugin-epilogin`), sans accès aux commandes de l'appli. Reconnexion silencieuse avec la session Microsoft gardée.

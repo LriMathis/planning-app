@@ -15,7 +15,7 @@ signe avec ton identifiant Apple gratuit et la renouvelle tout seul avant les 7 
 1. Installe SideStore une fois en suivant [son guide](https://docs.sidestore.io) (il faut un
    ordinateur pour cette étape seulement).
 2. Sur l'iPhone, télécharge `epiplan-ios-unsigned.ipa` depuis les
-   [Releases](https://github.com/LuckyTheCookie/epiplan-mobile/releases).
+   [Releases](https://github.com/LriMathis/planning-app/releases).
 3. Dans SideStore : **My Apps**, **+**, puis choisis le fichier.
 4. La première fois : Réglages › Général › VPN et gestion de l'appareil, fais confiance à ton
    identifiant ; sur iOS 16 ou plus, active aussi Réglages › Confidentialité et sécurité › Mode
@@ -30,7 +30,7 @@ par la CI macOS (`.github/workflows/ios.yml`) à chaque push sur `main` et attac
 
 ### Installer l'APK
 
-1. Sur le téléphone, ouvre la page [Releases](https://github.com/LuckyTheCookie/epiplan-mobile/releases)
+1. Sur le téléphone, ouvre la page [Releases](https://github.com/LriMathis/planning-app/releases)
    et télécharge `Epiplan-<version>-arm64.apk` (presque tous les téléphones récents) ou
    `Epiplan-<version>-universal.apk` (tous les processeurs, plus lourd).
 2. Ouvre le fichier. Android demande d'autoriser l'installation depuis le navigateur ou le
