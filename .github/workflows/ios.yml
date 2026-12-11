@@ -44,6 +44,10 @@ jobs:
       - name: Init the Xcode project
         run: npx tauri ios init --ci
 
+      - name: App icon
+        # gen/apple is not versioned: put the committed icons into the generated asset catalog.
+        run: cp src-tauri/icons/ios/*.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/
+
       - name: Build (unsigned)
         run: npx tauri ios build --ci --no-sign --target aarch64
 
